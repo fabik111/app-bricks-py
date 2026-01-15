@@ -2,13 +2,16 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
+import asyncio
 import base64
 import os
 import threading
-from typing import Iterator, List, Optional, Union, Any, Callable
+from typing import Iterator, List, Literal, Optional, Union, Any, Callable, TypedDict
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage, ToolCall
+from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain_mcp_adapters.sessions import  Connection
 
 from arduino.app_utils import Logger, brick
 
@@ -18,6 +21,11 @@ from .memory import WindowedChatMessageHistory
 logger = Logger("CloudLLM")
 DEFAULT_MEMORY = 10
 
+
+class MCPServerConfig(TypedDict):
+    """Configuration for an MCP server."""
+    name: str
+    connection: Connection
 
 class AlreadyGenerating(Exception):
     """Exception raised when a generation is already in progress."""
@@ -43,6 +51,7 @@ class CloudLLM:
         temperature: Optional[float] = 0.7,
         timeout: int = 30,
         tools: List[Callable[..., Any]] = None,
+        mcp_servers: List[MCPServerConfig] = None,
         **kwargs,
     ):
         """Initializes the CloudLLM brick with the specified provider and configuration.
@@ -63,6 +72,7 @@ class CloudLLM:
             timeout (int): The maximum duration in seconds to wait for a response before
                 timing out. Defaults to 30.
             tools (List[Callable[..., Any]]): A list of callable tool functions to register. Defaults to None.
+            mcp_servers (List[MCPServerConfig]): Optional list of MCP servers for tools. Defaults to None.
             **kwargs: Additional arguments passed to the model constructor
 
         Raises:
@@ -88,6 +98,18 @@ class CloudLLM:
             self._tools = tools
             for tool_func in tools:
                 self._tools_map[tool_func.name] = tool_func
+
+        if mcp_servers is not None:
+            for server_config in mcp_servers:
+               server = MultiServerMCPClient(
+                    {
+                        server_config["name"]:  server_config["connection"] 
+                    }
+                )
+               mcp_tools = asyncio.run(server.get_tools())
+               for tool in mcp_tools:
+                    self._tools_map[tool.name] = tool
+                    self._tools.append(tool)
 
         # LangChain components
         self._model = model_factory(
@@ -175,7 +197,7 @@ class CloudLLM:
             if tool_name in self._tools_map:
                 logger.debug(f"Invoking tool function for: {tool_name}")
                 tool_func = self._tools_map[tool_name]
-                tool_output = tool_func.invoke(tool_args)
+                tool_output = asyncio.run(tool_func.ainvoke(tool_args))
                 logger.debug(f"Tool '{tool_name}' returned: {tool_output}")
 
                 # Append tool output message to current message scope
