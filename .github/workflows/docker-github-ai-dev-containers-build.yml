@@ -1,4 +1,4 @@
-name: DEV - build & publish Arduino AI dev-latest containers
+name: DEV - AI CONTAINERS build & publish
 
 on:
   workflow_dispatch:
