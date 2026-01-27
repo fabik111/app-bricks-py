@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
-from arduino.app_bricks.cloud_llm import CloudLLM, CloudModelProvider
+from arduino.app_bricks.local_llm import LocalLLM
 from arduino.app_bricks.streamlit_ui import st
 from components import chat_input_footer, header, homepage_hello, homepage_title
 
@@ -57,10 +57,8 @@ st.markdown(
 
 with st.spinner("Wait for the AI", show_time=True):
     if st.session_state.get("llmClient") is None:
-        st.session_state.llmClient = CloudLLM(
-            model="qwen2.5:7b",
-            model_provider=CloudModelProvider.OPENAI,
-            base_url='http://localhost:11434/v1',
+        st.session_state.llmClient = LocalLLM(
+            model="ollama:qwen2.5-7b",
             api_key="xxxx",  # Replace with your actual API key
             verbose=True,
         )
