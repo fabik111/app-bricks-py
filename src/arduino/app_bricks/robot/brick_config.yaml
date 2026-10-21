@@ -1,0 +1,4 @@
+id: arduino:robot
+name: Robot
+description: 'Drive a robot as a whole: move, steer, start and stop, whatever motors it has.'
+category: miscellaneous

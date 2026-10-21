@@ -1,0 +1,39 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "event_when_program_starts",
+        "x": 20,
+        "y": 20,
+        "next": {
+          "block": {
+            "type": "motor_run",
+            "fields": {"PORT": "A", "DIRECTION": "clockwise", "UNIT": "rotations"},
+            "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 1}}}}
+          }
+        }
+      },
+      {
+        "type": "event_when_timer",
+        "x": 20,
+        "y": 200,
+        "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 5}}}},
+        "next": {"block": {"type": "event_broadcast", "fields": {"MESSAGE": "stop"}}}
+      },
+      {
+        "type": "event_when_received",
+        "x": 20,
+        "y": 400,
+        "fields": {"MESSAGE": "stop"},
+        "next": {
+          "block": {
+            "type": "motor_stop",
+            "fields": {"PORT": "A"},
+            "next": {"block": {"type": "light_power_button", "fields": {"COLOR": "9"}}}
+          }
+        }
+      }
+    ]
+  }
+}

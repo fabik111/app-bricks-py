@@ -1,0 +1,105 @@
+{
+  "variables": [{"name": "count", "id": "count_id"}],
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "event_when_program_starts",
+        "x": 20,
+        "y": 20,
+        "next": {
+          "block": {
+            "type": "variables_set",
+            "fields": {"VAR": {"id": "count_id"}},
+            "inputs": {"VALUE": {"block": {"type": "math_number", "fields": {"NUM": 0}}}},
+            "next": {
+              "block": {
+                "type": "sensor_reset_timer",
+                "next": {
+                  "block": {
+                    "type": "control_forever",
+                    "inputs": {
+                      "DO": {
+                        "block": {
+                          "type": "controls_if",
+                          "extraState": {"hasElse": true},
+                          "inputs": {
+                            "IF0": {
+                              "block": {
+                                "type": "operator_is_between",
+                                "inputs": {
+                                  "VALUE": {"block": {"type": "motor_position", "fields": {"PORT": "A"}}},
+                                  "LOW": {"shadow": {"type": "math_number", "fields": {"NUM": 170}}},
+                                  "HIGH": {"shadow": {"type": "math_number", "fields": {"NUM": 190}}}
+                                }
+                              }
+                            },
+                            "DO0": {
+                              "block": {
+                                "type": "math_change",
+                                "fields": {"VAR": {"id": "count_id"}},
+                                "inputs": {"DELTA": {"shadow": {"type": "math_number", "fields": {"NUM": 1}}}},
+                                "next": {"block": {"type": "light_power_button", "fields": {"COLOR": "6"}}}
+                              }
+                            },
+                            "ELSE": {
+                              "block": {
+                                "type": "motor_start",
+                                "fields": {"PORT": "A", "DIRECTION": "counterclockwise"},
+                                "next": {
+                                  "block": {
+                                    "type": "control_wait_until",
+                                    "inputs": {
+                                      "CONDITION": {
+                                        "block": {
+                                          "type": "logic_compare",
+                                          "fields": {"OP": "GT"},
+                                          "inputs": {
+                                            "A": {"block": {"type": "sensor_timer"}},
+                                            "B": {"shadow": {"type": "math_number", "fields": {"NUM": 2}}}
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "next": {"block": {"type": "motor_stop", "fields": {"PORT": "A"}}}
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "event_when_condition",
+        "x": 400,
+        "y": 20,
+        "inputs": {
+          "CONDITION": {
+            "block": {
+              "type": "logic_compare",
+              "fields": {"OP": "GT"},
+              "inputs": {
+                "A": {"block": {"type": "variables_get", "fields": {"VAR": {"id": "count_id"}}}},
+                "B": {"shadow": {"type": "math_number", "fields": {"NUM": 10}}}
+              }
+            }
+          }
+        },
+        "next": {
+          "block": {
+            "type": "robot_stop",
+            "next": {"block": {"type": "control_stop", "fields": {"STOP_OPTION": "all"}}}
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {"type": "event_when_program_starts", "x": 20, "y": 20},
+      {
+        "type": "event_when_received",
+        "x": 20,
+        "y": 200,
+        "fields": {"MESSAGE": "go"},
+        "next": {"block": {"type": "control_forever"}}
+      }
+    ]
+  }
+}

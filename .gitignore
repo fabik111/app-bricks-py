@@ -192,3 +192,6 @@ Taskfile.yml
 # Other
 design/
 /sbom-delta/
+
+# Blockly PoC
+blockly/node_modules/
