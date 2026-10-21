@@ -503,3 +503,22 @@ class TestWaveGeneratorAudioGeneration:
 
         # Check that audio was played
         assert len(speaker.written_audio) > 0
+
+
+class TestPlayNote:
+    """play_note, the method behind the blocks editor's beep blocks."""
+
+    def test_play_note_sets_the_pitch_and_full_amplitude(self, mock_speaker):
+        wave_gen = WaveGenerator(speaker=mock_speaker)
+        wave_gen.play_note(69)
+        assert wave_gen.frequency == 440.0
+        assert wave_gen.amplitude == 1.0
+
+    def test_play_note_with_duration_waits_then_silences(self, mock_speaker, monkeypatch):
+        slept = []
+        monkeypatch.setattr("arduino.app_bricks.wave_generator.wave_generator.time.sleep", slept.append)
+        wave_gen = WaveGenerator(speaker=mock_speaker)
+        wave_gen.play_note(60, 0.2)
+        assert slept == [0.2]
+        assert wave_gen.frequency == pytest.approx(261.63, abs=0.01)
+        assert wave_gen.amplitude == 0.0

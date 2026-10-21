@@ -1,0 +1,241 @@
+<!doctype html>
+
+<!--
+SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+
+SPDX-License-Identifier: MPL-2.0
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arduino blocks</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #d9d9d9;
+    --header: #f4f4f4;
+    --code-bg: #f8f8f8;
+    --accent: #008184;
+    --accent-fg: #ffffff;
+    --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1e;
+      --fg: #e6e6e6;
+      --muted: #9a9a9a;
+      --border: #3a3a3a;
+      --header: #262626;
+      --code-bg: #171717;
+      --accent: #2bb4b7;
+      --accent-fg: #0d0d0d;
+      --error: #f2857d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--header);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 600; }
+  button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  main { flex: 1; display: flex; min-height: 0; }
+  #workspace { flex: 3; min-width: 0; }
+  #preview {
+    flex: 2;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+    background: var(--code-bg);
+  }
+  #preview .label { padding: 6px 12px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+  #preview pre {
+    flex: 1;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    tab-size: 4;
+  }
+  #preview pre.error { color: var(--error); }
+  #status { color: var(--muted); font-size: 12px; min-width: 6em; text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Arduino blocks</h1>
+  <span id="status"></span>
+  <button id="new">New</button>
+  <button id="open">Open…</button>
+  <button id="save">Save</button>
+  <button id="copy">Copy</button>
+  <button id="download" class="primary">Download main.py</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <div id="workspace"></div>
+  <section id="preview">
+    <div class="label">main.py</div>
+    <pre><code id="code"></code></pre>
+  </section>
+</main>
+
+<!-- Blockly core, built-in blocks and English messages, then the Python generator (global `python`) -->
+<script src="/node_modules/blockly/blockly.min.js"></script>
+<script src="/node_modules/blockly/python_compressed.js"></script>
+
+<script type="module">
+  import {install, generateProgram} from '../src/index.js';
+
+  // The brick blocks are declared in each brick's blocks.yaml, discovered by the server
+  let declarations = [];
+  try {
+    const response = await fetch('/api/blocks');
+    if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+    declarations = await response.json();
+  } catch (error) {
+    // A broken blocks.yaml must not blank the page: show the error where the code goes
+    document.getElementById('code').textContent = `Cannot load the block declarations: ${error.message}`;
+  }
+  const {toolbox} = install(Blockly, python, declarations);
+
+  const STORAGE_KEY = 'arduino-blocks.workspace';
+  const EMPTY = {blocks: {languageVersion: 0, blocks: [{type: 'event_when_program_starts', x: 40, y: 40}]}};
+
+  const $ = (id) => document.getElementById(id);
+  const codeEl = $('code');
+  const statusEl = $('status');
+  let code = '';
+
+  const workspace = Blockly.inject('workspace', {
+    toolbox,
+    renderer: 'zelos',
+    theme: Blockly.Themes.Zelos,
+    media: '/node_modules/blockly/media/',
+    grid: {spacing: 20, length: 3, colour: '#cccccc', snap: true},
+    zoom: {controls: true, wheel: true, startScale: 0.8},
+    trashcan: true,
+    move: {scrollbars: true, drag: true, wheel: false},
+  });
+  window.addEventListener('resize', () => Blockly.svgResize(workspace));
+
+  /** Replaces the workspace content; load() appends, so clear first. */
+  function loadState(state) {
+    Blockly.Events.disable();
+    try {
+      workspace.clear();
+      Blockly.serialization.workspaces.load(state, workspace);
+    } finally {
+      Blockly.Events.enable();
+    }
+    refresh();
+  }
+
+  function restore() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return loadState(JSON.parse(saved));
+    } catch (err) {
+      console.warn('Could not restore the saved workspace', err);
+    }
+    loadState(EMPTY);
+  }
+
+  /** Regenerates the preview and autosaves; runs after every non-UI change. */
+  function refresh() {
+    try {
+      code = generateProgram(Blockly, python, workspace);
+      codeEl.textContent = code;
+      codeEl.parentElement.classList.remove('error');
+    } catch (err) {
+      code = '';
+      codeEl.textContent = `Cannot generate: ${err.message}`;
+      codeEl.parentElement.classList.add('error');
+    }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(Blockly.serialization.workspaces.save(workspace)));
+    } catch (err) {
+      console.warn('Could not autosave the workspace', err);
+    }
+  }
+
+  workspace.addChangeListener((event) => {
+    if (event.isUiEvent) return;
+    refresh();
+  });
+
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], {type}));
+    const a = Object.assign(document.createElement('a'), {href: url, download: name});
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function flash(text) {
+    statusEl.textContent = text;
+    setTimeout(() => (statusEl.textContent = ''), 1500);
+  }
+
+  $('new').addEventListener('click', () => {
+    if (confirm('Clear the workspace?')) loadState(EMPTY);
+  });
+
+  $('open').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      loadState(JSON.parse(await file.text()));
+    } catch (err) {
+      alert(`Cannot open ${file.name}: ${err.message}`);
+    }
+  });
+
+  $('save').addEventListener('click', () => {
+    const state = Blockly.serialization.workspaces.save(workspace);
+    download('program.workspace.json', JSON.stringify(state, null, 2) + '\n', 'application/json');
+  });
+
+  $('download').addEventListener('click', () => download('main.py', code, 'text/x-python'));
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      flash('Copied');
+    } catch (err) {
+      alert(`Cannot copy: ${err.message}`);
+    }
+  });
+
+  restore();
+</script>
+</body>
+</html>

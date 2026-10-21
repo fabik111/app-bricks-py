@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 import threading
+import time
 from typing import Any, Literal
 
 import numpy as np
@@ -306,6 +307,19 @@ class WaveGenerator:
     @volume.setter
     def volume(self, volume: int) -> None:
         self._speaker.volume = volume
+
+    def play_note(self, note: float, seconds: float | None = None) -> None:
+        """Play a MIDI note, 60 is middle C, at full amplitude.
+
+        Args:
+            note (float): The MIDI note number, 69 is A4 at 440 Hz.
+            seconds (float | None): How long to play it, blocking; None keeps it playing until the next change.
+        """
+        self.frequency = 440.0 * 2 ** ((note - 69) / 12)
+        self.amplitude = 1.0
+        if seconds is not None:
+            time.sleep(seconds)
+            self.amplitude = 0.0
 
     @property
     def state(self) -> dict[str, Any]:

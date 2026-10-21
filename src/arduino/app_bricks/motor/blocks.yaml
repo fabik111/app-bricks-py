@@ -1,0 +1,123 @@
+# Blocks of the Motor brick for the Arduino blocks editor, modelled on SPIKE "Motors" and "More Motors".
+# Commands take one port or a group that runs together, as SPIKE's port picker allows; readings take one port.
+instance: motor = Motor()
+category: Motors
+colour: "#0090F5"
+
+anchors:
+  ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]
+  port_groups: &port_groups [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F], [A+B, A+B], [C+D, C+D], [E+F, E+F], [A+B+C+D+E+F, A+B+C+D+E+F]]
+  directions: &directions [["clockwise ↻", clockwise], ["counterclockwise ↺", counterclockwise]]
+
+blocks:
+  motor_run:
+    kind: statement
+    message: "%PORT run %DIRECTION for %VALUE %UNIT"
+    tooltip: Run the motor in a direction for an amount, then continue.
+    args:
+      PORT: {dropdown: *port_groups}
+      DIRECTION: {dropdown: *directions}
+      VALUE: {number: 1}
+      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds]]}
+    python: "{{instance}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+  motor_go_to_position:
+    kind: statement
+    message: "%PORT go %DIRECTION to position %POSITION"
+    tooltip: Run the motor to an absolute position in degrees, 0 to 359.
+    args:
+      PORT: {dropdown: *port_groups}
+      DIRECTION: {dropdown: [[shortest path, shortest], ["clockwise ↻", clockwise], ["counterclockwise ↺", counterclockwise]]}
+      POSITION: {number: 0}
+    python: "{{instance}}.go_to_position({{PORT}}, {{POSITION}}, {{DIRECTION}})"
+  motor_start:
+    kind: statement
+    message: "%PORT start motor %DIRECTION"
+    tooltip: Start the motor and keep it running.
+    args:
+      PORT: {dropdown: *port_groups}
+      DIRECTION: {dropdown: *directions}
+    python: "{{instance}}.start_motor({{PORT}}, {{DIRECTION}})"
+  motor_set_speed:
+    kind: statement
+    message: "%PORT set speed to %SPEED %%"
+    tooltip: Set the speed used by the next runs of the motor.
+    args:
+      PORT: {dropdown: *port_groups}
+      SPEED: {number: 75}
+    python: "{{instance}}.set_speed({{PORT}}, {{SPEED}})"
+  motor_stop:
+    kind: statement
+    message: "%PORT stop motor"
+    args:
+      PORT: {dropdown: *port_groups}
+    python: "{{instance}}.stop_motor({{PORT}})"
+  motor_position:
+    kind: reporter
+    message: "%PORT position"
+    tooltip: The absolute position of the motor in degrees, 0 to 359.
+    args:
+      PORT: {dropdown: *ports}
+    python: "{{instance}}.position({{PORT}})"
+  motor_speed:
+    kind: reporter
+    message: "%PORT speed"
+    tooltip: The current speed of the motor in percent.
+    args:
+      PORT: {dropdown: *ports}
+    python: "{{instance}}.speed({{PORT}})"
+
+  motor_set_relative_position:
+    kind: statement
+    category: More Motors
+    message: "%PORT set relative position to %VALUE"
+    args:
+      PORT: {dropdown: *port_groups}
+      VALUE: {number: 0}
+    python: "{{instance}}.set_relative_position({{PORT}}, {{VALUE}})"
+  motor_relative_position:
+    kind: reporter
+    category: More Motors
+    message: "%PORT relative position"
+    args:
+      PORT: {dropdown: *ports}
+    python: "{{instance}}.relative_position({{PORT}})"
+  motor_start_at_power:
+    kind: statement
+    category: More Motors
+    message: "%PORT start motor at %POWER %% power"
+    args:
+      PORT: {dropdown: *port_groups}
+      POWER: {number: 100}
+    python: "{{instance}}.start_at_power({{PORT}}, {{POWER}})"
+  motor_power:
+    kind: reporter
+    category: More Motors
+    message: "%PORT power"
+    args:
+      PORT: {dropdown: *ports}
+    python: "{{instance}}.power({{PORT}})"
+  motor_set_stop_mode:
+    kind: statement
+    category: More Motors
+    message: "%PORT set motor to %STOP at stop"
+    args:
+      PORT: {dropdown: *port_groups}
+      STOP: {dropdown: [[brake, brake], [hold position, hold], [coast, coast]]}
+    python: "{{instance}}.set_stop_mode({{PORT}}, {{STOP}})"
+  motor_go_to_relative_position:
+    kind: statement
+    category: More Motors
+    message: "%PORT go to relative position %POSITION at %SPEED %% speed"
+    args:
+      PORT: {dropdown: *port_groups}
+      POSITION: {number: 0}
+      SPEED: {number: 100}
+    python: "{{instance}}.go_to_relative_position({{PORT}}, {{POSITION}}, {{SPEED}})"
+  motor_set_acceleration:
+    kind: statement
+    category: More Motors
+    message: "%PORT set acceleration to %ACCELERATION"
+    args:
+      PORT: {dropdown: *port_groups}
+      ACCELERATION: {dropdown: [[slow, slow], [medium, medium], [fast, fast]]}
+    python: "{{instance}}.set_acceleration({{PORT}}, {{ACCELERATION}})"

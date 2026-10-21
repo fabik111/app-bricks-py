@@ -1,0 +1,27 @@
+# Editor-owned blocks for the board LED, modelled on SPIKE "Light". Only the Power Button light has a
+# counterpart on UNO Q: the on-board RGB LED through Leds, with SPIKE's eleven colours reduced to on/off channels.
+imports: ["from arduino.app_utils import Leds"]
+category: Light
+colour: "#A050F0"
+
+blocks:
+  light_power_button:
+    kind: statement
+    message: "set Power Button light to %COLOR"
+    tooltip: Set the colour of the board LED. Only on/off per channel, so nearby colours look the same.
+    args:
+      COLOR:
+        # SPIKE colour index, and the on/off RGB channels it becomes
+        dropdown:
+          - [black (off), "0", "0, 0, 0"]
+          - [magenta, "1", "1, 0, 1"]
+          - [violet, "2", "1, 0, 1"]
+          - [blue, "3", "0, 0, 1"]
+          - [azure, "4", "0, 1, 1"]
+          - [turquoise, "5", "0, 1, 1"]
+          - [green, "6", "0, 1, 0"]
+          - [yellow, "7", "1, 1, 0"]
+          - [orange, "8", "1, 1, 0"]
+          - [red, "9", "1, 0, 0"]
+          - [white, "10", "1, 1, 1"]
+    python: "Leds.set_led1_color({{COLOR}})"

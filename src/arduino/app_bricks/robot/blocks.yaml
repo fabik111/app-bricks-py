@@ -1,0 +1,89 @@
+# Blocks of the Robot brick for the Arduino blocks editor, modelled on SPIKE "Movement" and "More Movement".
+instance: robot = Robot()
+category: Movement
+colour: "#FF4FA7"
+
+anchors:
+  ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]
+  directions: &directions [["forward ↑", forward], ["back ↓", back]]
+  units: &units [[rotations, rotations], [degrees, degrees], [seconds, seconds]]
+
+blocks:
+  robot_move:
+    kind: statement
+    message: "move %DIRECTION for %VALUE %UNIT"
+    tooltip: Move straight for an amount, then continue.
+    args:
+      DIRECTION: {dropdown: *directions}
+      VALUE: {number: 10}
+      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
+    python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+  robot_steer:
+    kind: statement
+    message: "move with steering %STEERING for %VALUE %UNIT"
+    tooltip: Move with a steering from -100 (spin left) to 100 (spin right) for an amount, then continue.
+    args:
+      STEERING: {number: 0}
+      VALUE: {number: 10}
+      UNIT: {dropdown: *units}
+    python: "{{instance}}.steer({{STEERING}}, {{VALUE}}, {{UNIT}})"
+  robot_start:
+    kind: statement
+    message: "start moving %DIRECTION"
+    args:
+      DIRECTION: {dropdown: *directions}
+    python: "{{instance}}.start_moving({{DIRECTION}})"
+  robot_start_steer:
+    kind: statement
+    message: "start moving with steering %STEERING"
+    args:
+      STEERING: {number: 0}
+    python: "{{instance}}.start_steer({{STEERING}})"
+  robot_stop:
+    kind: statement
+    message: stop moving
+    python: "{{instance}}.stop_moving()"
+  robot_set_pair:
+    kind: statement
+    message: "set movement motors to left %LEFT right %RIGHT"
+    args:
+      LEFT: {dropdown: *ports}
+      RIGHT: {dropdown: *ports}
+    python: "{{instance}}.set_pair({{LEFT}}, {{RIGHT}})"
+  robot_set_speed:
+    kind: statement
+    message: "set movement speed to %SPEED %%"
+    args:
+      SPEED: {number: 50}
+    python: "{{instance}}.set_speed({{SPEED}})"
+  robot_set_distance:
+    kind: statement
+    message: "set 1 motor rotation to %DISTANCE %UNIT moved"
+    args:
+      DISTANCE: {number: 17.5}
+      UNIT: {dropdown: [[cm, cm], [in, inches]]}
+    python: "{{instance}}.set_distance_per_rotation({{DISTANCE}}, {{UNIT}})"
+
+  robot_start_at_speeds:
+    kind: statement
+    category: More Movement
+    message: "start moving at %LEFT %RIGHT %% speed"
+    tooltip: Start the left and right wheels at their own speeds.
+    args:
+      LEFT: {number: 50}
+      RIGHT: {number: 50}
+    python: "{{instance}}.start_at_speeds({{LEFT}}, {{RIGHT}})"
+  robot_set_stop_mode:
+    kind: statement
+    category: More Movement
+    message: "set movement motors to %STOP at stop"
+    args:
+      STOP: {dropdown: [[brake, brake], [hold position, hold], [coast, coast]]}
+    python: "{{instance}}.set_stop_mode({{STOP}})"
+  robot_set_acceleration:
+    kind: statement
+    category: More Movement
+    message: "set movement acceleration to %ACCELERATION"
+    args:
+      ACCELERATION: {dropdown: [[slow, slow], [medium, medium], [fast, fast]]}
+    python: "{{instance}}.set_acceleration({{ACCELERATION}})"

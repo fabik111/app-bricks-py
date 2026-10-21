@@ -1,0 +1,4 @@
+id: arduino:motor
+name: Motor
+description: 'Control motors by port: run for rotations, degrees or seconds, start, stop, speed and position.'
+category: miscellaneous
