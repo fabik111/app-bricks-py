@@ -2,32 +2,37 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Finds the block declarations by scanning the bricks for a blocks.yaml, the way App Lab will do without a
-// Python interpreter: every src/arduino/app_bricks/<brick>/blocks.yaml, plus the editor's own declarations
-// under blockly/src/definitions/. Nothing is pre-generated, a new brick appears on the next scan.
+// Finds the block declarations by scanning the library for blocks.yaml files, the way App Lab will do
+// without a Python interpreter: every blocks.yaml under src/arduino/, whatever package it belongs to
+// (a brick, app_utils, ...). The Python module a file belongs to is its folder, relative to src/, so the
+// loader can derive the imports. Nothing is pre-generated, a new brick appears on the next scan.
 
-import {existsSync, readdirSync, readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {readdirSync, readFileSync} from 'node:fs';
+import {dirname, join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {parse} from 'yaml';
 
 export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const BRICKS_DIR = join(REPO_ROOT, 'src', 'arduino', 'app_bricks');
-const EDITOR_DIR = join(REPO_ROOT, 'blockly', 'src', 'definitions');
+const SOURCE_ROOT = join(REPO_ROOT, 'src');
+const SKIP = new Set(['__pycache__', 'node_modules']);
 
-/** Every declaration, tagged with its brick folder name (null for editor-owned ones) and source file. */
-export function loadDeclarations() {
-  const declarations = [];
-  for (const brick of readdirSync(BRICKS_DIR).sort()) {
-    const file = join(BRICKS_DIR, brick, 'blocks.yaml');
-    if (existsSync(file)) declarations.push({brick, source: file, ...read(file)});
+/** Every declaration, tagged with its Python module and source file, in path order. */
+export function loadDeclarations(sourceRoot = SOURCE_ROOT) {
+  return findFiles(join(sourceRoot, 'arduino'), 'blocks.yaml').map((file) => ({
+    module: relative(sourceRoot, dirname(file)).split(sep).join('.'),
+    source: file,
+    ...read(file),
+  }));
+}
+
+function findFiles(dir, name) {
+  const found = [];
+  for (const entry of readdirSync(dir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isDirectory() && !SKIP.has(entry.name)) found.push(...findFiles(join(dir, entry.name), name));
+    else if (entry.isFile() && entry.name === name) found.push(join(dir, entry.name));
   }
-  for (const name of readdirSync(EDITOR_DIR).filter((f) => f.endsWith('.yaml')).sort()) {
-    const file = join(EDITOR_DIR, name);
-    declarations.push({brick: null, source: file, ...read(file)});
-  }
-  return declarations;
+  return found;
 }
 
 function read(file) {

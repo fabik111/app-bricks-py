@@ -15,7 +15,7 @@ import * as Blockly from 'blockly';
 import * as En from 'blockly/msg/en';
 import * as python from 'blockly/python';
 
-import {install} from '../src/index.js';
+import {install} from '../../src/arduino/app_blocks/index.js';
 import {loadDeclarations} from '../tools/declarations.mjs';
 
 Blockly.setLocale(En);
@@ -26,9 +26,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mapping = readFileSync(join(root, 'data', 'mapping.yaml'), 'utf8');
 const mappedTypes = [...mapping.matchAll(/^\s+block:\s*"?([A-Za-z_][\w]*)"?\s*$/gm)].map((m) => m[1]).filter((t) => t !== 'null');
 
-test('the bricks declare blocks', () => {
-  const bricks = declarations.map((d) => d.brick).filter(Boolean);
-  assert.deepEqual(bricks, ['motor', 'robot', 'wave_generator']);
+test('the library declares blocks next to the Python they describe', () => {
+  const modules = declarations.map((d) => d.module);
+  assert.deepEqual(modules, ['arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
 });
 
 test('mapping.yaml names block types', () => {
