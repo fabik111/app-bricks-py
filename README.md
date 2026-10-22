@@ -16,9 +16,12 @@ src/arduino/app_bricks/brick_name/
 ├── brick_config.yaml          # Required: Brick metadata
 ├── brick_compose.yaml         # Optional: Docker services
 ├── README.md                  # Required: Documentation
+├── blocks.yaml                # Optional: blocks for the App Lab blocks editor
 ├── [implementation_files.py]  # Brick logic
 └── [assets]                   # Static resources
 ```
+
+A brick that wants to be programmable with blocks declares them in `blocks.yaml`, plain data the blocks editor discovers in the installed library: the shape and label of each block and the one line of Python it stands for. The format is described in [blockly/README.md](blockly/README.md), under "Declaring blocks".
 
 Brick usage examples live in the [app-bricks-examples](https://github.com/arduino/app-bricks-examples) repository, under the `bricks/` folder.
 

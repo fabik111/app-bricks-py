@@ -139,8 +139,7 @@ where = ["src"]
 include = ["*"]
 
 [tool.setuptools.package-data]
-# The .js files are the Blockly engine of arduino.app_blocks, loaded by App Lab from the installed library
-"*" = ["*.yaml", "*.md", "*.json", "assets/**", "*.js"]
+"*" = ["*.yaml", "*.md", "*.json", "assets/**"]
 
 
 [tool.setuptools.dynamic]

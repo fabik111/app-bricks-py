@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Entry point of the Blockly engine, used by App Lab's editor, by the PoC editor page and by the Node tests.
-// Blockly and its Python generator are passed in, so the same modules work with the UMD bundles loaded by
-// script tags and with the npm package. The blocks that need logic (events, control, timer, operators) are
-// code here; every other block comes from the blocks.yaml declarations the host discovered, see declared.js.
+// Entry point of the editor's engine, shared by the editor page and the Node tests. Blockly and its Python
+// generator are passed in, so the same modules work with the UMD bundles loaded by script tags and with the
+// npm package. The blocks that need logic (events, control, timer, operators) are code here; every other
+// block comes from the blocks.yaml declarations discovered in the bricks library, see declared.js.
 
 import * as controlBlocks from './blocks/control.js';
 import * as eventsBlocks from './blocks/events.js';

@@ -108,12 +108,11 @@ SPDX-License-Identifier: MPL-2.0
 </main>
 
 <!-- Blockly core, built-in blocks and English messages, then the Python generator (global `python`) -->
-<script src="/blockly/node_modules/blockly/blockly.min.js"></script>
-<script src="/blockly/node_modules/blockly/python_compressed.js"></script>
+<script src="/node_modules/blockly/blockly.min.js"></script>
+<script src="/node_modules/blockly/python_compressed.js"></script>
 
 <script type="module">
-  // The engine ships inside the library, App Lab loads it from the installed package the same way
-  import {install, generateProgram} from '/src/arduino/app_blocks/index.js';
+  import {install, generateProgram} from '../src/index.js';
 
   // The brick blocks are declared in each brick's blocks.yaml, discovered by the server
   let declarations = [];
@@ -151,7 +150,7 @@ SPDX-License-Identifier: MPL-2.0
     toolbox,
     renderer: 'zelos',
     theme,
-    media: '/blockly/node_modules/blockly/media/',
+    media: '/node_modules/blockly/media/',
     grid: {spacing: 20, length: 3, colour: '#cccccc', snap: true},
     zoom: {controls: true, wheel: true, startScale: 0.8},
     trashcan: true,
