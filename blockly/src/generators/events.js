@@ -102,7 +102,8 @@ function lastBlock(block) {
 // Top-level setup runs before App.run() starts the bricks, so a block of a brick that must be running first
 // (declared with requires_start) cannot go there. Such a program runs as a thread instead.
 function setupNeedsRunningBricks(hat, forever, generator) {
-  const {requiresStart} = generator.arduino;
+  const {requiresStart, shell} = generator.arduino;
+  if (!shell.starts_instances) return false;
   for (let b = hat.getNextBlock(); b && b !== forever; b = b.getNextBlock()) {
     // getDescendants follows the next chain too, so the blocks below b are left out
     const below = new Set(b.getNextBlock() ? b.getNextBlock().getDescendants(false) : []);
