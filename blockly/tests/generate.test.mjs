@@ -15,7 +15,7 @@ import * as Blockly from 'blockly';
 import * as En from 'blockly/msg/en';
 import * as python from 'blockly/python';
 
-import {generateProgram, install} from '../src/index.js';
+import {generateProgram, install} from '../../src/arduino/app_blocks/index.js';
 import {loadDeclarations} from '../tools/declarations.mjs';
 
 Blockly.setLocale(En);

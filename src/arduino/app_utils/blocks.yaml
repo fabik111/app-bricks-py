@@ -1,6 +1,6 @@
-# Editor-owned blocks for the board LED, modelled on SPIKE "Light". Only the Power Button light has a
-# counterpart on UNO Q: the on-board RGB LED through Leds, with SPIKE's eleven colours reduced to on/off channels.
-imports: ["from arduino.app_utils import Leds"]
+# Blocks for the board LED, modelled on SPIKE "Light", backed by Leds in this package. Only the Power Button
+# light has a counterpart on UNO Q: the on-board RGB LED, with SPIKE's eleven colours reduced to on/off channels.
+names: [Leds]
 category: Light
 colour: "#A050F0"
 

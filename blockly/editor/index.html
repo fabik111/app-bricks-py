@@ -108,11 +108,12 @@ SPDX-License-Identifier: MPL-2.0
 </main>
 
 <!-- Blockly core, built-in blocks and English messages, then the Python generator (global `python`) -->
-<script src="/node_modules/blockly/blockly.min.js"></script>
-<script src="/node_modules/blockly/python_compressed.js"></script>
+<script src="/blockly/node_modules/blockly/blockly.min.js"></script>
+<script src="/blockly/node_modules/blockly/python_compressed.js"></script>
 
 <script type="module">
-  import {install, generateProgram} from '../src/index.js';
+  // The engine ships inside the library, App Lab loads it from the installed package the same way
+  import {install, generateProgram} from '/src/arduino/app_blocks/index.js';
 
   // The brick blocks are declared in each brick's blocks.yaml, discovered by the server
   let declarations = [];
@@ -134,11 +135,23 @@ SPDX-License-Identifier: MPL-2.0
   const statusEl = $('status');
   let code = '';
 
+  // Zelos with an Arduino teal palette; the default grey one inherits the page text colour and vanishes in dark mode
+  const theme = Blockly.Theme.defineTheme('arduino', {
+    base: Blockly.Themes.Zelos,
+    componentStyles: {
+      toolboxBackgroundColour: '#008184',
+      toolboxForegroundColour: '#ffffff',
+      flyoutBackgroundColour: '#e0efef',
+      flyoutForegroundColour: '#1a1a1a',
+      flyoutOpacity: 0.95,
+    },
+  });
+
   const workspace = Blockly.inject('workspace', {
     toolbox,
     renderer: 'zelos',
-    theme: Blockly.Themes.Zelos,
-    media: '/node_modules/blockly/media/',
+    theme,
+    media: '/blockly/node_modules/blockly/media/',
     grid: {spacing: 20, length: 3, colour: '#cccccc', snap: true},
     zoom: {controls: true, wheel: true, startScale: 0.8},
     trashcan: true,

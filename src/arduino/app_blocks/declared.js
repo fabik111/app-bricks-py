@@ -2,12 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Blocks declared in data, a blocks.yaml per brick (see README "Declaring blocks"). Each declaration becomes
-// Blockly block definitions, template-driven Python generators and palette entries, with no code per brick.
+// Blocks declared in data, a blocks.yaml next to the Python it describes (see README "Declaring blocks").
+// Each declaration becomes Blockly block definitions, template-driven Python generators and palette
+// entries, with no code per brick.
 //
-// A declaration, already parsed from YAML and tagged with the brick folder name:
-//   brick: motor                       folder under arduino.app_bricks, null for editor-owned declarations
-//   instance: motor = Motor()          optional, the instance line; the import is derived from brick and class
+// A declaration, already parsed from YAML and tagged with the Python module its file sits in:
+//   module: arduino.app_bricks.motor   the package the file was found in, where the imports come from
+//   instance: motor = Motor()          optional, the instance line; Motor is imported from the module
+//   names: [Leds]                      optional, names imported from the module without an instance
 //   imports: [time, "from x import y"] optional, module names or import lines every block needs
 //   requires_start: false              true when the brick must be started by App.run() before any block runs
 //   category: Motors                   default palette category of the blocks
@@ -53,9 +55,9 @@ export function installDeclared(Blockly, python, declarations) {
 function parseInstance(declaration) {
   if (!declaration.instance) return null;
   const match = /^(\w+)\s*=\s*(\w+)\(/.exec(declaration.instance.trim());
-  if (!match) throw new Error(`${declaration.brick}: instance must look like "name = Class()", got "${declaration.instance}"`);
+  if (!match) throw new Error(`${declaration.module}: instance must look like "name = Class()", got "${declaration.instance}"`);
   const [, name, className] = match;
-  return {name, line: declaration.instance.trim(), importLine: `from arduino.app_bricks.${declaration.brick} import ${className}`};
+  return {name, line: declaration.instance.trim(), importLine: `from ${declaration.module} import ${className}`};
 }
 
 /** The Blockly JSON definition and the argument names in message order. */
@@ -93,7 +95,8 @@ function dropdownOptions(dropdown) {
 
 function blockGenerator(spec, order, instance, declaration, Order) {
   const args = spec.args || {};
-  const imports = [...(declaration.imports || []), ...(spec.imports || [])];
+  const names = (declaration.names || []).map((name) => `from ${declaration.module} import ${name}`);
+  const imports = [...names, ...(declaration.imports || []), ...(spec.imports || [])];
   return function (block, generator) {
     if (instance) generator.arduino.useInstance(instance.name, instance.importLine, instance.line);
     for (const spec of imports) generator.arduino.useImport(spec);

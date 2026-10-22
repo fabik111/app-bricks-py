@@ -2,7 +2,7 @@
 
 Block programming for App Lab apps: a Blockly editor whose blocks are modelled on the LEGO SPIKE App 3 ones, and a Python generator that turns a workspace into the `python/main.py` of an app written with Arduino Bricks.
 
-This folder is a development tool. It is not part of the `arduino_app_bricks` wheel.
+Everything Blockly needs besides Blockly itself lives in the library, so App Lab loads it from the installed package and the generator is always versioned with the bricks: the engine is `src/arduino/app_blocks/` (see its README for the contract and the declaration format), and the blocks are declared by `blocks.yaml` files next to the Python they describe. This folder is the development tooling around it: the SPIKE mapping, the tests, a local editor page. It is not part of the wheel.
 
 ## What is here
 
@@ -11,16 +11,9 @@ This folder is a development tool. It is not part of the `arduino_app_bricks` wh
 | `MAPPING.md` | Every SPIKE App 3 block (232) with its outcome: Blockly built-in, existing brick, new brick, or not supported. Generated, do not edit. |
 | `data/spike_blocks.json` | The SPIKE blocks as extracted from the app (opcode, label, arguments, menus, the MicroPython SPIKE generates). The source of `MAPPING.md`. |
 | `data/mapping.yaml` | The hand-written decision for each SPIKE opcode: status, target brick and Python call, Blockly block type. |
-| `src/blocks/`, `src/generators/` | The editor-owned blocks and their Python generators: events, control, timer, operators. Not brick-specific. |
-| `src/declared.js` | Turns the `blocks.yaml` declarations of the bricks into block definitions, generators and palette entries. |
-| `src/definitions/` | Editor-owned declarations in the same format, for blocks backed by utilities rather than bricks (the board LED). |
-| `src/program.js` | Assembles the generated code into a complete `main.py`. |
-| `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in SPIKE's order. |
-| `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. |
+| `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. A reference for App Lab's editor, it loads the engine from `src/arduino/app_blocks/` like App Lab will. |
 | `tests/` | Node tests: each `fixtures/<name>.workspace.json` must generate `fixtures/<name>.expected.py`, and the palette and mapping must be consistent. |
-| `tools/` | `declarations.mjs` scans the bricks for `blocks.yaml`, `serve.mjs` serves the editor and `/api/blocks`, `build_mapping.py` renders `MAPPING.md`. |
-
-The bricks that support blocks declare them in their own folder: `src/arduino/app_bricks/<brick>/blocks.yaml`, see "Declaring blocks".
+| `tools/` | `declarations.mjs` scans the library for `blocks.yaml` files, `serve.mjs` serves the editor and `/api/blocks`, `build_mapping.py` renders `MAPPING.md`. |
 
 ## Run it
 
@@ -28,7 +21,7 @@ The bricks that support blocks declare them in their own folder: `src/arduino/ap
 cd blockly
 npm install
 npm test            # generator tests
-npm run serve       # editor at http://localhost:8765
+npm run serve       # editor at http://localhost:8765/blockly/editor/
 python3 tools/build_mapping.py   # regenerate MAPPING.md and check every opcode is mapped
 ```
 
@@ -88,32 +81,7 @@ Block types are named by Arduino domain, not by SPIKE opcode: `motor_run`, `robo
 
 ### Declaring blocks
 
-A brick opts into block programming by adding one file, `blocks.yaml`, next to its `brick_config.yaml`. Nothing else: no JavaScript, no registration, no generated manifest. The editor (and App Lab, which has no Python interpreter) finds the file by scanning the installed bricks, the same walk that finds `brick_config.yaml`, so a new or third-party brick appears in the palette as soon as it is installed. The PoC server does this scan in `tools/declarations.mjs` and serves the result at `/api/blocks`.
-
-The file declares the brick instance the generated program creates, the palette category, and one entry per block: its shape, its label with the argument slots, the arguments, and the one line of Python it emits as a template. A block of the robot brick:
-
-```yaml
-instance: robot = Robot()        # the import is derived from the brick folder and the class name
-category: Movement
-colour: "#FF4FA7"
-requires_start: false            # true when the brick must be started by App.run() before any block runs (sound)
-blocks:
-  robot_move:
-    kind: statement              # statement | reporter | boolean
-    message: "move %DIRECTION for %VALUE %UNIT"
-    tooltip: Move straight for an amount, then continue.
-    args:
-      DIRECTION: {dropdown: [["forward ↑", forward], ["back ↓", back]]}
-      VALUE: {number: 10}
-      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
-    python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
-```
-
-Argument kinds: `dropdown` (a list of `[label, value]`, or `[label, value, code]` when the emitted Python is not the quoted value, as for the LED colours), `number` and `boolean` (sockets, the number is the default shown in the palette and used when the socket is empty), `text` (a text field). `{{ARG}}` in the template is replaced by the quoted dropdown value, the code of the block plugged into the socket, or the field text. A block may name the category it belongs to and the imports it needs (`imports: [time]`, or a full import line). The YAML is plain data, so the Python tooling of the repository never sees templates. Repeated option lists go under the reserved `anchors` key as YAML anchors, the only top-level key besides the ones above; a reader must ignore it. The editor's own declarations in `src/definitions/` use the same format with no `instance`, they are bundled with the editor rather than scanned.
-
-Keep templates to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are `{{instance}}.play_note({{NOTE}}, {{DURATION}})` instead of four lines of frequency, amplitude and sleep repeated at every use. The generated program stays readable and the logic stays in tested Python.
-
-The editor adds the SPIKE-faithful machinery around the declared blocks: the program shell, events, control flow, the timer, variables. Those are code in `src/`, not declarations, because they are not brick-specific.
+A brick opts into block programming by adding one `blocks.yaml` next to its Python; the format and the engine's contract are documented in `src/arduino/app_blocks/README.md`. The PoC server scans the library for these files on every request and serves them at `/api/blocks`, which is what App Lab will do with the installed library and no Python interpreter.
 
 ### Hardware assumptions
 
