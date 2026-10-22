@@ -16,7 +16,7 @@ import * as events from './generators/events.js';
 import * as control from './generators/control.js';
 import * as operators from './generators/operators.js';
 import * as sensors from './generators/sensors.js';
-import {generateProgram, installProgram} from './program.js';
+import {generateProgram, installProgram, setShell} from './program.js';
 import {buildToolbox} from './toolbox.js';
 
 export const blockDefinitions = [...eventsBlocks.blocks, ...controlBlocks.blocks, ...sensorsBlocks.blocks, ...operatorsBlocks.blocks];
@@ -33,6 +33,10 @@ export function install(Blockly, python, declarations = []) {
   for (const module of generators) module.install(python.pythonGenerator, python.Order, Blockly);
   const categories = installDeclared(Blockly, python, declarations);
   const declaredTypes = declarations.flatMap((d) => Object.keys(d.blocks || {}));
+  // At most one declaration says how a program runs; without it the shell is plain Python
+  const programs = declarations.filter((d) => d.program);
+  if (programs.length > 1) throw new Error(`several declarations have a program section: ${programs.map((d) => d.module).join(', ')}`);
+  setShell(python, programs[0]?.program);
   return {toolbox: buildToolbox(categories), blockTypes: [...blockDefinitions.map((b) => b.type), ...declaredTypes]};
 }
 

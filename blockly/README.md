@@ -116,6 +116,22 @@ blocks:
 
 The YAML is plain data, so the Python tooling of the library never sees templates. The blocks that need logic beyond a template (the program shell, events, control flow, the timer, variables) are code in `src/`, not declarations, because they are not brick-specific.
 
+### Declaring the program
+
+The engine does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml` (`arduino/app_utils/blocks.yaml`, next to `App`):
+
+```yaml
+program:
+  imports: ["from arduino.app_utils import App"]
+  run: "App.run(user_loop={{loop}})"        # the entry point, {{loop}} is the function it calls repeatedly
+  run_idle: "App.run()"                      # the entry point when there is nothing to call
+  stop: raise StopIteration                  # ends the app from inside the loop function
+  stop_from_thread: {python: signal.raise_signal(signal.SIGTERM), imports: [signal]}
+  starts_instances: true                     # the entry point starts the instances, so requires_start blocks cannot run before it
+```
+
+Without such a section the shell is plain Python: no imports, `while True: loop()`, `raise SystemExit`. Everything else in the program, the setup and `loop()` split, the thread per stack, the edge-triggered events, the broadcast table, is generic Python and stays in the engine.
+
 ### Hardware assumptions
 
 The motor and robot bricks talk to the MCU sketch over the Bridge. The sketch contracts (function names and arguments) are in their READMEs. No sketch is shipped here: it is out of scope and will be written by a third party against an interface still to be defined, so the contracts are stand-ins. Hub features that UNO Q does not have (5x5 LED matrix, hub gyro, hub speaker sounds) are either mapped to what exists, lossily and marked as such, or not supported.

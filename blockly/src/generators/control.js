@@ -25,10 +25,9 @@ export function install(gen, Order) {
   gen.forBlock['control_stop'] = function (block, generator) {
     const {ctx} = generator.arduino;
     const option = block.getFieldValue('STOP_OPTION');
-    // In loop mode the only stack is the program, so stopping it stops the app
+    // In loop mode the only stack is the program, so stopping it stops the app; the stop statement itself
+    // is the framework's, declared with the program shell
     if (option === 'this stack' && !ctx.loopMode) return 'return\n';
-    if (ctx.loopMode) return 'raise StopIteration  # stop the app\n';
-    generator.arduino.useStdlib('signal');
-    return 'signal.raise_signal(signal.SIGTERM)  # stop the app\n';
+    return `${generator.arduino.stop(!ctx.loopMode, 'stop the app')}\n`;
   };
 }
