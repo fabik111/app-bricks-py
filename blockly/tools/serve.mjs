@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Dependency-free static server for the editor, rooted at the repository so the page can load the engine
-// from src/arduino/app_blocks/ like App Lab loads it from the installed library. `npm run serve`, then open
-// the printed URL. Serves blockly/node_modules too, so the page loads Blockly from the installed package.
+// Dependency-free static server for the editor, rooted at the blockly/ folder. `npm run serve`, then
+// open the printed URL. Serves node_modules too, so the page loads Blockly from the installed package, and
+// /api/blocks, the block declarations scanned from the bricks library.
 
 import {createReadStream, statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 
 import {loadDeclarations} from './declarations.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
+const ROOT = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]$/, '');
 const PORT = Number(process.env.PORT) || 8765;
 
 const TYPES = {
@@ -58,7 +58,7 @@ const server = createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
   const {pathname} = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
   if (pathname === '/') {
-    res.writeHead(302, {Location: '/blockly/editor/'});
+    res.writeHead(302, {Location: '/editor/'});
     return res.end();
   }
   // The block declarations, scanned from the bricks on every request so a new brick shows up at once
@@ -79,4 +79,4 @@ const server = createServer((req, res) => {
     .pipe(res);
 });
 
-server.listen(PORT, () => console.log(`Arduino blocks editor at http://localhost:${PORT}/blockly/editor/`));
+server.listen(PORT, () => console.log(`Arduino blocks editor at http://localhost:${PORT}/editor/`));
