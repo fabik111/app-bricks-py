@@ -5,6 +5,7 @@ from arduino.app_utils import App
 robot = Robot()
 
 
+@robot.when_program_starts
 def when_program_starts():
     robot.set_pair("C", "D")
     robot.set_distance_per_rotation(17.5, "cm")
@@ -13,9 +14,4 @@ def when_program_starts():
     robot.move("back", 3 / 2, "seconds")
 
 
-def main():
-    when_program_starts()
-    raise StopIteration  # the stack is done, stop the app
-
-
-App.run(user_loop=main)
+App.run()

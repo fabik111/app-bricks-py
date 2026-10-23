@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Hats become functions recorded on generator.arduino.ctx.stacks; program.js decides how they run.
+// When the framework declares event decorators (program.events in its blocks.yaml) each stack is a decorated
+// function the framework runs; otherwise the stacks are plain functions run as threads by program.js.
 
 import {POLL} from '../program.js';
 
@@ -11,6 +13,7 @@ const q = JSON.stringify;
 export function install(gen, Order) {
   // Unindented, the callers indent the whole function body
   const body = (codes) => (codes.length ? codes.join('') : 'pass\n');
+  const define = (generator, decorator, name, fnBody) => `${decorator ? `${decorator}\n` : ''}def ${name}():\n${generator.arduino.indent(fnBody)}`;
 
   gen.forBlock['event_when_program_starts'] = function (block, generator) {
     const {ctx} = generator.arduino;
@@ -25,19 +28,26 @@ export function install(gen, Order) {
       ctx.stacks.push({kind: 'loop', name: 'loop', setup, body: loopBody});
       return '';
     }
+    const decorator = generator.arduino.event('program_starts');
     const name = generator.arduino.stackName('when_program_starts');
-    const codes = generator.arduino.chain(block);
-    const fnBody = generator.arduino.globals(block) + body(codes);
-    ctx.stacks.push({kind: 'start', name, code: `def ${name}():\n${generator.arduino.indent(fnBody)}`});
+    const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
+    ctx.stacks.push({kind: 'start', name, code: define(generator, decorator, name, fnBody)});
     return '';
   };
 
-  const eventHat = (base, comment, condition) =>
+  const eventHat = (base, key, comment, condition) =>
     function (block, generator) {
       const {ctx} = generator.arduino;
-      generator.arduino.useStdlib('time');
       const name = generator.arduino.stackName(base);
-      const cond = condition(block, generator);
+      const decorator = generator.arduino.event(key, condition(block, generator));
+      if (decorator) {
+        // The framework polls the condition and runs the function when it turns true
+        const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
+        ctx.stacks.push({kind: 'event', name, code: define(generator, decorator, name, fnBody)});
+        return '';
+      }
+      generator.arduino.useStdlib('time');
+      const cond = condition(block, generator).CONDITION;
       const codes = generator.arduino.chain(block);
       const I = generator.INDENT;
       const code = [
@@ -60,23 +70,32 @@ export function install(gen, Order) {
 
   gen.forBlock['event_when_timer'] = eventHat(
     'when_timer',
+    'timer',
     (block, generator) => `when timer > ${generator.valueToCode(block, 'VALUE', Order.NONE) || '0'}`,
-    (block, generator) => `${generator.arduino.timer()}() > ${generator.valueToCode(block, 'VALUE', Order.RELATIONAL) || '0'}`,
+    (block, generator) => {
+      const VALUE = generator.valueToCode(block, 'VALUE', Order.NONE) || '0';
+      return {VALUE, CONDITION: `${generator.arduino.timer()} > ${generator.valueToCode(block, 'VALUE', Order.RELATIONAL) || '0'}`};
+    },
   );
 
   gen.forBlock['event_when_condition'] = eventHat(
     'when_condition',
+    'condition',
     (block, generator) => `when ${generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False'}`,
-    (block, generator) => generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False',
+    (block, generator) => {
+      const CONDITION = generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False';
+      return {CONDITION};
+    },
   );
 
   gen.forBlock['event_when_received'] = function (block, generator) {
     const {ctx} = generator.arduino;
     const message = block.getFieldValue('MESSAGE');
-    const name = generator.arduino.stackName(`when_i_receive_${message.replace(/\W+/g, '_').toLowerCase()}`);
-    const codes = generator.arduino.chain(block);
-    const fnBody = generator.arduino.globals(block) + body(codes);
-    ctx.stacks.push({kind: 'receiver', name, message, code: `def ${name}():\n${generator.arduino.indent(fnBody)}`});
+    const slug = message.replace(/\W+/g, '_').toLowerCase();
+    const decorator = generator.arduino.event('event', {MESSAGE: q(message)});
+    const name = generator.arduino.stackName(decorator ? `on_${slug}` : `when_i_receive_${slug}`);
+    const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
+    ctx.stacks.push({kind: 'receiver', name, message, code: define(generator, decorator, name, fnBody)});
     if (!ctx.receivers.has(message)) ctx.receivers.set(message, []);
     ctx.receivers.get(message).push(name);
     return '';
@@ -84,12 +103,14 @@ export function install(gen, Order) {
 
   gen.forBlock['event_broadcast'] = function (block, generator) {
     generator.arduino.ctx.usesBroadcast = true;
-    return `broadcast(${q(block.getFieldValue('MESSAGE'))})\n`;
+    const message = q(block.getFieldValue('MESSAGE'));
+    return `${generator.arduino.event('broadcast', {MESSAGE: message}) || `broadcast(${message})`}\n`;
   };
 
   gen.forBlock['event_broadcast_and_wait'] = function (block, generator) {
     generator.arduino.ctx.usesBroadcast = true;
-    return `broadcast(${q(block.getFieldValue('MESSAGE'))}, wait=True)\n`;
+    const message = q(block.getFieldValue('MESSAGE'));
+    return `${generator.arduino.event('broadcast_wait', {MESSAGE: message}) || `broadcast(${message}, wait=True)`}\n`;
   };
 }
 
@@ -99,8 +120,8 @@ function lastBlock(block) {
   return last;
 }
 
-// Top-level setup runs before App.run() starts the bricks, so a block of a brick that must be running first
-// (declared with requires_start) cannot go there. Such a program runs as a thread instead.
+// Top-level setup runs before the entry point starts the instances, so a block of a brick that must be
+// running first (declared with requires_start) cannot go there. Such a program runs as events instead.
 function setupNeedsRunningBricks(hat, forever, generator) {
   const {requiresStart, shell} = generator.arduino;
   if (!shell.starts_instances) return false;

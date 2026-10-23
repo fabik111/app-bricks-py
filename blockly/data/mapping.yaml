@@ -274,12 +274,12 @@ flipperevents_whenButton:
 flipperevents_whenCondition:
   status: python
   block: event_when_condition
-  python: "def when_condition():"
+  python: "@robot.when_true(lambda: condition)"
   note: polling thread with edge detection, body runs when the condition turns true
 flipperevents_whenProgramStarts:
   status: python
   block: event_when_program_starts
-  python: "def when_program_starts():"
+  python: "@robot.when_program_starts"
   note: when it is the only hat and ends with forever, becomes top-level setup plus loop()
 flipperevents_whenDistance:
   status: future-brick
@@ -289,7 +289,7 @@ flipperevents_whenDistance:
 flipperevents_whenTimer:
   status: python
   block: event_when_timer
-  python: "def when_timer():"
+  python: "@robot.when_timer_after(value)"
   note: polling thread with edge detection, body runs when timer() > value turns true
 flipperevents_whenTilted:
   status: future-brick
@@ -364,12 +364,12 @@ flippersensors_resetYaw:
 flippersensors_timer:
   status: python
   block: sensor_timer
-  python: timer()
+  python: robot.timer()
   note: helper via provideFunction_, seconds since start or reset_timer()
 flippersensors_resetTimer:
   status: python
   block: sensor_reset_timer
-  python: reset_timer()
+  python: robot.reset_timer()
   note: helper via provideFunction_
 flippersensors_isTilted:
   status: future-brick
@@ -380,7 +380,7 @@ flippercontrol_stop:
   status: python
   block: control_stop
   python: raise StopIteration
-  note: '"this stack" emits return; "all" and "and exit program" end the app, with signal.raise_signal(signal.SIGTERM) when stacks run in threads'
+  note: '"this stack" emits return; "all" and "and exit program" end the app, robot.stop_program() from an event'
 flippercontrol_stopOtherStacks:
   status: not-supported
   block: null
@@ -838,17 +838,17 @@ control_repeat_until:
 event_broadcast:
   status: python
   block: event_broadcast
-  python: broadcast("message1")
+  python: robot.broadcast(message)
   note: starts the matching RECEIVERS stacks in threads
 event_broadcastandwait:
   status: python
   block: event_broadcast_and_wait
-  python: broadcast("message1", wait=True)
+  python: robot.broadcast(message, wait=True)
   note: also joins the receiver threads
 event_whenbroadcastreceived:
   status: python
   block: event_when_received
-  python: "def on_message1():"
+  python: "@robot.when_event(message)"
   note: registered in RECEIVERS["message1"]
 sound_setvolumeto:
   status: existing-brick

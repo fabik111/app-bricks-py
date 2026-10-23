@@ -33,8 +33,9 @@ test('the library declares blocks next to the Python they describe', () => {
 
 test('the library declares how a program runs', () => {
   const programs = declarations.filter((d) => d.program);
-  assert.deepEqual(programs.map((d) => d.module), ['arduino.app_utils']);
+  assert.deepEqual(programs.map((d) => d.module), ['arduino.app_bricks.robot']);
   assert.equal(programs[0].program.run, 'App.run(user_loop={{loop}})');
+  assert.equal(programs[0].program.events.program_starts, '@{{instance}}.when_program_starts');
 });
 
 test('mapping.yaml names block types', () => {

@@ -1,14 +1,3 @@
-# How a Bricks app runs, for the blocks editor's program shell, and the blocks backed by this package.
-
-# The entry point is App.run(): it starts the registered bricks, then calls the loop function repeatedly.
-program:
-  imports: ["from arduino.app_utils import App"]
-  run: "App.run(user_loop={{loop}})"        # {{loop}} is the function to call repeatedly
-  run_idle: "App.run()"                      # nothing to call, keep the bricks running
-  stop: raise StopIteration                  # ends the app from inside the loop function
-  stop_from_thread: {python: signal.raise_signal(signal.SIGTERM), imports: [signal]}
-  starts_instances: true                     # instances are started by run, so blocks of requires_start bricks cannot run before it
-
 # The board LED, modelled on SPIKE "Light", backed by Leds. Only the Power Button light has a counterpart on
 # UNO Q: the on-board RGB LED, with SPIKE's eleven colours reduced to on/off channels.
 names: [Leds]
