@@ -1,5 +1,5 @@
 # Blocks of the Distance Sensor brick for the Arduino blocks editor, modelled on SPIKE "Sensors" and "Events".
-# The hat is the reporter's condition: the editor wraps it in the robot's `when` decorator.
+# The event is the reporter's condition: the editor wraps it in the robot's `when` decorator.
 instance: distance_sensor = DistanceSensor()
 category: Sensors
 colour: "#5CB1D6"
@@ -12,7 +12,7 @@ anchors:
 
 blocks:
   distance_sensor_when:
-    kind: hat
+    kind: event
     message: "%PORT when %COMPARATOR %VALUE %UNIT"
     tooltip: Runs each time the measured distance crosses the value.
     args:

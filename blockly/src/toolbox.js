@@ -73,7 +73,7 @@ const EDITOR_CATEGORIES = [
 export function buildToolbox(declared) {
   // Copies, so a declared category can add to an editor one without changing the definitions above
   const byName = new Map(EDITOR_CATEGORIES.map((c) => [c.name, c.contents ? {...c, contents: [...c.contents]} : c]));
-  // A declared category with the name of an editor one adds its blocks to it, a sensor hat goes under Events
+  // A declared category with the name of an editor one adds its blocks to it, a sensor event goes under its brick's or an editor category
   for (const [name, {colour, entries}] of declared) {
     if (byName.get(name)?.contents) byName.get(name).contents.push(...entries);
     else byName.set(name, category(name, colour, entries));
