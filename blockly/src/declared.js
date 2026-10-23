@@ -16,8 +16,8 @@
 //   colour: "#0090F5"
 //   blocks:
 //     motor_run:                       the Blockly block type
-//       kind: statement                statement | reporter | boolean | hat, whose python is the condition that runs the stack
-//       trigger: changed               for a hat: run the stack when the python value changes instead
+//       kind: statement                statement | reporter | boolean | event, whose python is the condition that runs the stack
+//       trigger: changed               for an event: run the stack when the python value changes instead
 //       category: More Motors          optional override
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
@@ -29,7 +29,7 @@
 //       python: "{{instance}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
 //       imports: [time]                optional, for this block only
 
-import {HAT_TYPES} from './program.js';
+import {EVENT_TYPES} from './program.js';
 
 const ATOMIC_EXPRESSION = /^[\w.]+(\(.*\))?$/;
 
@@ -45,8 +45,8 @@ export function installDeclared(Blockly, python, declarations) {
       const {definition, order} = blockDefinition(type, spec, declaration.colour);
       Blockly.common.defineBlocksWithJsonArray([definition]);
       const render = blockGenerator(spec, order, instance, declaration, Order);
-      gen.forBlock[type] = spec.kind === 'hat' ? hatGenerator(type, spec, render, instance) : render;
-      if (spec.kind === 'hat') HAT_TYPES.add(type);
+      gen.forBlock[type] = spec.kind === 'event' ? eventGenerator(type, spec, render, instance) : render;
+      if (spec.kind === 'event') EVENT_TYPES.add(type);
       if (declaration.requires_start) gen.arduino.requiresStart.add(type);
 
       const name = spec.category || declaration.category;
@@ -80,7 +80,7 @@ function blockDefinition(type, spec, colour) {
   if (spec.inline) definition.inputsInline = true;
   if (spec.kind === 'reporter') definition.output = 'Number';
   else if (spec.kind === 'boolean') definition.output = 'Boolean';
-  else if (spec.kind === 'hat') definition.nextStatement = null;
+  else if (spec.kind === 'event') Object.assign(definition, {nextStatement: null, hat: 'cap'});
   else Object.assign(definition, {previousStatement: null, nextStatement: null});
   return {definition, order};
 }
@@ -124,13 +124,13 @@ function blockGenerator(spec, order, instance, declaration, Order) {
       return JSON.stringify(block.getFieldValue(name));
     });
 
-    if (spec.kind === 'reporter' || spec.kind === 'boolean' || spec.kind === 'hat') return [code, ATOMIC_EXPRESSION.test(code) ? Order.ATOMIC : Order.NONE];
+    if (spec.kind === 'reporter' || spec.kind === 'boolean' || spec.kind === 'event') return [code, ATOMIC_EXPRESSION.test(code) ? Order.ATOMIC : Order.NONE];
     return `${code}\n`;
   };
 }
 
-/** A declared hat: its rendered template is the condition of a stack, see program.js conditionStack. */
-function hatGenerator(type, spec, renderTemplate, instance) {
+/** A declared event: its rendered template is the condition of a stack, see program.js conditionStack. */
+function eventGenerator(type, spec, renderTemplate, instance) {
   // The function is named after the brick: when_distance_sensor
   const base = `when_${instance ? instance.name : type}`;
   // The template is a condition the stack runs on when it turns true, or, with `trigger: changed`, a reading

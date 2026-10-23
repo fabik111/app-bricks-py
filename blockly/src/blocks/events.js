@@ -2,28 +2,29 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Event blocks, modelled on SPIKE "Events". Hats have no previous connection; each one starts a stack.
+// Event blocks, modelled on SPIKE "Events". They have no previous connection and start a stack; `hat: cap` is
+// Blockly's rounded top for such blocks.
 
 export const COLOUR = '#FFBF00';
 
-const hat = (def) => ({nextStatement: null, colour: COLOUR, ...def});
+const event = (def) => ({nextStatement: null, hat: 'cap', colour: COLOUR, ...def});
 const statement = (def) => ({previousStatement: null, nextStatement: null, colour: COLOUR, ...def});
 
 export const blocks = [
-  hat({type: 'event_when_program_starts', message0: 'when program starts', args0: []}),
-  hat({
+  event({type: 'event_when_program_starts', message0: 'when program starts', args0: []}),
+  event({
     type: 'event_when_timer',
     message0: 'when timer > %1',
     args0: [{type: 'input_value', name: 'VALUE', check: 'Number'}],
     tooltip: 'Runs once each time the timer passes the value.',
   }),
-  hat({
+  event({
     type: 'event_when_condition',
     message0: 'when %1',
     args0: [{type: 'input_value', name: 'CONDITION', check: 'Boolean'}],
     tooltip: 'Runs each time the condition turns true.',
   }),
-  hat({
+  event({
     type: 'event_when_received',
     message0: 'when I receive %1',
     args0: [{type: 'field_input', name: 'MESSAGE', text: 'message1'}],

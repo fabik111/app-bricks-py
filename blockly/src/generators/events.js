@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Hats become functions recorded on generator.arduino.ctx.stacks; program.js decides how they run.
+// Event blocks become functions recorded on generator.arduino.ctx.stacks; program.js decides how they run.
 // When the framework declares event decorators (program.events in its blocks.yaml) each stack is a decorated
 // function the framework runs; otherwise the stacks are plain functions run as threads by program.js.
 
@@ -12,7 +12,7 @@ export function install(gen, Order) {
   gen.forBlock['event_when_program_starts'] = function (block, generator) {
     const {ctx} = generator.arduino;
     const last = lastBlock(block);
-    if (ctx.hatCount === 1 && last && last.type === 'control_forever' && !setupNeedsRunningBricks(block, last, generator)) {
+    if (ctx.eventCount === 1 && last && last.type === 'control_forever' && !setupNeedsRunningBricks(block, last, generator)) {
       // The idiomatic App Lab program: setup at the top, the forever body as loop()
       ctx.loopMode = true;
       const setup = [];
@@ -74,10 +74,10 @@ function lastBlock(block) {
 
 // Top-level setup runs before the entry point starts the instances, so a block of a brick that must be
 // running first (declared with requires_start) cannot go there. Such a program runs as events instead.
-function setupNeedsRunningBricks(hat, forever, generator) {
+function setupNeedsRunningBricks(event, forever, generator) {
   const {requiresStart, shell} = generator.arduino;
   if (!shell.starts_instances) return false;
-  for (let b = hat.getNextBlock(); b && b !== forever; b = b.getNextBlock()) {
+  for (let b = event.getNextBlock(); b && b !== forever; b = b.getNextBlock()) {
     // getDescendants follows the next chain too, so the blocks below b are left out
     const below = new Set(b.getNextBlock() ? b.getNextBlock().getDescendants(false) : []);
     if (b.getDescendants(false).some((d) => !below.has(d) && requiresStart.has(d.type))) return true;
