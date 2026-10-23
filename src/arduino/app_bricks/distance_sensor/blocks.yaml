@@ -13,7 +13,6 @@ anchors:
 blocks:
   distance_sensor_when:
     kind: hat
-    category: Events
     message: "%PORT when %COMPARATOR %VALUE %UNIT"
     tooltip: Runs each time the measured distance crosses the value.
     args:

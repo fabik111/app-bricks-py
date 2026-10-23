@@ -18,6 +18,8 @@ type DistanceUnit = Literal["cm", "inches"]
 type StopMode = Literal["brake", "hold", "coast"]
 type Acceleration = Literal["slow", "medium", "fast"]
 type Handler = Callable[[], None]
+# What a registration returns: the handler when given, else a decorator that takes it
+type Registration = Handler | Callable[[Handler], Handler]
 
 # Acceleration and deceleration in degrees per second squared, the SPIKE presets
 ACCELERATIONS: dict[str, tuple[int, int]] = {"slow": (1000, 1000), "medium": (3000, 3000), "fast": (10000, 10000)}
@@ -63,7 +65,7 @@ class Robot:
         self._speed = _clamp_percent(speed)
         self._stop_mode: StopMode = "brake"
         self._starts: list[Handler] = []
-        self._watchers: list[tuple[Callable[[], bool], Handler]] = []
+        self._watchers: list[tuple[Callable[[], bool], Handler]] = []  # (trigger, handler), the trigger is polled
         self._receivers: dict[str, list[Handler]] = {}
         self._timer_start = time.monotonic()
         self._running = threading.Event()
@@ -86,33 +88,28 @@ class Robot:
         self.stop_moving()
 
     # -- events ---------------------------------------------------------------
+    # Each registration works as a decorator, `@robot.when(condition)`, and as a call, `robot.when(condition, handler)`.
 
     def when_program_starts(self, handler: Handler) -> Handler:
-        """Decorator: run the function once when the program starts."""
+        """Run the function once when the program starts."""
         self._starts.append(handler)
         return handler
 
-    def when_timer_after(self, seconds: float) -> Callable[[Handler], Handler]:
-        """Decorator: run the function each time the timer passes the given seconds."""
-        return self.when(lambda: self.timer() > seconds)
+    def when_timer_after(self, seconds: float, handler: Handler | None = None) -> Registration:
+        """Run the function each time the timer passes the given seconds."""
+        return self.when(lambda: self.timer() > seconds, handler)
 
-    def when(self, condition: Callable[[], bool]) -> Callable[[Handler], Handler]:
-        """Decorator: run the function each time the condition turns true, as SPIKE does, not again while it still runs."""
+    def when(self, condition: Callable[[], bool], handler: Handler | None = None) -> Registration:
+        """Run the function each time the condition turns true, as SPIKE does, not again while it still runs."""
+        return self._register(self._watchers, (_rising_edge(condition)), handler)
 
-        def decorator(handler: Handler) -> Handler:
-            self._watchers.append((condition, handler))
-            return handler
+    def when_changed(self, reading: Callable[[], object], handler: Handler | None = None) -> Registration:
+        """Run the function each time the reading changes value."""
+        return self._register(self._watchers, _change(reading), handler)
 
-        return decorator
-
-    def when_event(self, name: str) -> Callable[[Handler], Handler]:
-        """Decorator: run the function each time the event is broadcast."""
-
-        def decorator(handler: Handler) -> Handler:
-            self._receivers.setdefault(name, []).append(handler)
-            return handler
-
-        return decorator
+    def when_event(self, name: str, handler: Handler | None = None) -> Registration:
+        """Run the function each time the event is broadcast."""
+        return self._register(self._receivers.setdefault(name, []), None, handler)
 
     def broadcast(self, name: str, wait: bool = False) -> None:
         """Run every function registered for the event, in threads, waiting for them to finish if asked."""
@@ -133,17 +130,23 @@ class Robot:
         """End the app, from any event."""
         signal.raise_signal(signal.SIGTERM)
 
+    def _register(self, registry: list, trigger: Callable[[], bool] | None, handler: Handler | None) -> Registration:
+        """Adds (trigger, handler) or just handler to a registry, now or through the returned decorator."""
+
+        def add(fn: Handler) -> Handler:
+            registry.append((trigger, fn) if trigger is not None else fn)
+            return fn
+
+        return add(handler) if handler is not None else add
+
     def _watch(self) -> None:
-        """Polls the conditions and runs a handler each time its condition turns true, unless it is still running."""
-        was_true = [False] * len(self._watchers)
+        """Polls the triggers and runs a handler each time its trigger fires, unless it is still running."""
         threads: list[threading.Thread | None] = [None] * len(self._watchers)
         while self._running.is_set():
-            for i, (condition, handler) in enumerate(self._watchers):
-                is_true = bool(condition())
+            for i, (trigger, handler) in enumerate(self._watchers):
                 running = threads[i] is not None and threads[i].is_alive()
-                if is_true and not was_true[i] and not running:
+                if trigger() and not running:
                     threads[i] = _spawn(handler)
-                was_true[i] = is_true
             time.sleep(POLL_INTERVAL)
 
     # -- configuration ----------------------------------------------------
@@ -206,6 +209,33 @@ class Robot:
         """Block until the robot no longer reports a move in progress."""
         while Bridge.call("robot_is_moving"):
             time.sleep(POLL_INTERVAL)
+
+
+def _rising_edge(condition: Callable[[], bool]) -> Callable[[], bool]:
+    """A trigger that fires once each time the condition turns true."""
+    was_true = False
+
+    def fires() -> bool:
+        nonlocal was_true
+        is_true = bool(condition())
+        fired = is_true and not was_true
+        was_true = is_true
+        return fired
+
+    return fires
+
+
+def _change(reading: Callable[[], object]) -> Callable[[], bool]:
+    """A trigger that fires each time the reading differs from its previous value."""
+    last: list[object] = []
+
+    def fires() -> bool:
+        value = reading()
+        changed = bool(last) and value != last[0]
+        last[:] = [value]
+        return changed
+
+    return fires
 
 
 def _spawn(handler: Handler) -> threading.Thread:
