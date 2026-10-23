@@ -32,7 +32,7 @@ class Robot:
 
     Movement: move, steer, start and stop, with high-level commands the sketch running on the MCU turns into
     the motion of the two wheel motors, whose ports the brick tells it. Events: functions decorated with
-    `when_program_starts`, `when_timer_after`, `when_true` and `when_event` run when `App.run()` starts the
+    `when_program_starts`, `when_timer_after`, `when` and `when_event` run when `App.run()` starts the
     robot, each in its own thread, and `broadcast` triggers the `when_event` ones; `timer` counts the seconds
     since the start or the last `reset_timer`, and `stop_program` ends the app.
 
@@ -94,10 +94,10 @@ class Robot:
 
     def when_timer_after(self, seconds: float) -> Callable[[Handler], Handler]:
         """Decorator: run the function each time the timer passes the given seconds."""
-        return self.when_true(lambda: self.timer() > seconds)
+        return self.when(lambda: self.timer() > seconds)
 
-    def when_true(self, condition: Callable[[], bool]) -> Callable[[Handler], Handler]:
-        """Decorator: run the function each time the condition turns true."""
+    def when(self, condition: Callable[[], bool]) -> Callable[[Handler], Handler]:
+        """Decorator: run the function each time the condition turns true, as SPIKE does, not again while it still runs."""
 
         def decorator(handler: Handler) -> Handler:
             self._watchers.append((condition, handler))
@@ -134,13 +134,15 @@ class Robot:
         signal.raise_signal(signal.SIGTERM)
 
     def _watch(self) -> None:
-        """Polls the conditions and runs a handler each time its condition turns true."""
+        """Polls the conditions and runs a handler each time its condition turns true, unless it is still running."""
         was_true = [False] * len(self._watchers)
+        threads: list[threading.Thread | None] = [None] * len(self._watchers)
         while self._running.is_set():
             for i, (condition, handler) in enumerate(self._watchers):
                 is_true = bool(condition())
-                if is_true and not was_true[i]:
-                    _spawn(handler)
+                running = threads[i] is not None and threads[i].is_alive()
+                if is_true and not was_true[i] and not running:
+                    threads[i] = _spawn(handler)
                 was_true[i] = is_true
             time.sleep(POLL_INTERVAL)
 

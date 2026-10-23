@@ -68,7 +68,7 @@ The rules:
 - Each brick a block needs is imported once and instantiated once at the top, with a fixed instance name (`motor`, `robot`, `wave_generator`) and no constructor arguments: configuration is done by blocks (`set movement motors to`, `set movement speed to`).
 - A stack function declares `global` for the variables it assigns, so every stack shares the program's variables as in SPIKE.
 - A `when program starts` stack is a function. When it is the only hat in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab program and covers the typical SPIKE project. The setup runs before `App.run()` starts the bricks, so when it contains a sound block (the WaveGenerator would not be running yet) the program takes the thread shape below instead.
-- In every other case, each hat stack is a function decorated from the robot instance, which plays the SPIKE hub: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when_true(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program"); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
+- In every other case, each hat stack is a function decorated from the robot instance, which plays the SPIKE hub: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program"); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
 - Indentation is four spaces. Enum arguments are string literals that match the block's menu text in lower case, so `motor.run("A", "clockwise", 1, "rotations")` reads like the block.
 
 ### Block naming
@@ -105,11 +105,11 @@ blocks:
 ```
 
 - `instance` is the line that creates the brick, with no constructor arguments; configuration is done by blocks. `names: [Leds]` imports names from the module instead, for blocks that call static helpers.
-- `kind`: a `statement` connects above and below, a `reporter` returns a number, a `boolean` a condition.
+- `kind`: a `statement` connects above and below, a `reporter` returns a number, a `boolean` a condition, a `hat` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator. Sensor hats (`when closer than`) are declared this way, see the distance sensor's `blocks.yaml`.
 - `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
 - Arguments: `dropdown` is a list of `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`); `number` and `boolean` are sockets, the number is the default shown in the palette and used when the socket is empty; `text` is a text field.
 - `python` is the template: `{{instance}}` is the instance name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.
-- A block may set its own `category` and `imports` (`[time]`, or a full import line). `requires_start` makes the engine avoid running the brick's blocks before `App.run()` has started it.
+- A block may set its own `category` (a declared category named like an editor one, `Events`, adds its blocks to it) and `imports` (`[time]`, or a full import line). `requires_start` makes the engine avoid running the brick's blocks before `App.run()` has started it.
 - `anchors` is reserved for YAML anchors that keep repeated option lists short; a reader must ignore it.
 
 The YAML is plain data, so the Python tooling of the library never sees templates. The blocks that need logic beyond a template (the program shell, events, control flow, the timer, variables) are code in `src/`, not declarations, because they are not brick-specific.
@@ -129,7 +129,7 @@ program:
   events:                                    # the decorators and statements of the event stacks
     program_starts: "@{{instance}}.when_program_starts"
     timer: "@{{instance}}.when_timer_after({{VALUE}})"
-    condition: "@{{instance}}.when_true(lambda: {{CONDITION}})"
+    condition: "@{{instance}}.when(lambda: {{CONDITION}})"
     event: "@{{instance}}.when_event({{MESSAGE}})"
     broadcast: "{{instance}}.broadcast({{MESSAGE}})"
     broadcast_wait: "{{instance}}.broadcast({{MESSAGE}}, wait=True)"

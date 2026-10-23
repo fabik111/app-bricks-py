@@ -1,0 +1,40 @@
+# Blocks of the Distance Sensor brick for the Arduino blocks editor, modelled on SPIKE "Sensors" and "Events".
+# The hat is the reporter's condition: the editor wraps it in the robot's `when` decorator.
+instance: distance_sensor = DistanceSensor()
+category: Sensors
+colour: "#5CB1D6"
+
+anchors:
+  ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]
+  units: &units [["%", "%"], [cm, cm], [in, inches]]
+  # The third element is the Python emitted, the comparison operator, not the quoted value
+  comparators: &comparators [[closer than, "<", "<"], [farther than, ">", ">"], [exactly at, "=", "=="]]
+
+blocks:
+  distance_sensor_when:
+    kind: hat
+    category: Events
+    message: "%PORT when %COMPARATOR %VALUE %UNIT"
+    tooltip: Runs each time the measured distance crosses the value.
+    args:
+      PORT: {dropdown: *ports}
+      COMPARATOR: {dropdown: *comparators}
+      VALUE: {number: 8}
+      UNIT: {dropdown: *units}
+    python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
+  distance_sensor_is:
+    kind: boolean
+    message: "%PORT is %COMPARATOR %VALUE %UNIT ?"
+    args:
+      PORT: {dropdown: *ports}
+      COMPARATOR: {dropdown: *comparators}
+      VALUE: {number: 15}
+      UNIT: {dropdown: *units}
+    python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
+  distance_sensor_distance:
+    kind: reporter
+    message: "%PORT distance in %UNIT"
+    args:
+      PORT: {dropdown: *ports}
+      UNIT: {dropdown: *units}
+    python: "{{instance}}.distance({{PORT}}, {{UNIT}})"

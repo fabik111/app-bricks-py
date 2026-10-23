@@ -28,7 +28,7 @@ const mappedTypes = [...mapping.matchAll(/^\s+block:\s*"?([A-Za-z_][\w]*)"?\s*$/
 
 test('the library declares blocks next to the Python they describe', () => {
   const modules = declarations.map((d) => d.module);
-  assert.deepEqual(modules, ['arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
+  assert.deepEqual(modules, ['arduino.app_bricks.distance_sensor', 'arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
 });
 
 test('the library declares how a program runs', () => {

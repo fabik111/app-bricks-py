@@ -71,8 +71,13 @@ const EDITOR_CATEGORIES = [
 
 /** The toolbox from the editor categories and the declared ones, a Map name -> {colour, entries}. */
 export function buildToolbox(declared) {
-  const byName = new Map(EDITOR_CATEGORIES.map((c) => [c.name, c]));
-  for (const [name, {colour, entries}] of declared) byName.set(name, category(name, colour, entries));
+  // Copies, so a declared category can add to an editor one without changing the definitions above
+  const byName = new Map(EDITOR_CATEGORIES.map((c) => [c.name, c.contents ? {...c, contents: [...c.contents]} : c]));
+  // A declared category with the name of an editor one adds its blocks to it, a sensor hat goes under Events
+  for (const [name, {colour, entries}] of declared) {
+    if (byName.get(name)?.contents) byName.get(name).contents.push(...entries);
+    else byName.set(name, category(name, colour, entries));
+  }
   const ordered = ORDER.filter((name) => byName.has(name)).map((name) => byName.get(name));
   const rest = [...byName.keys()].filter((name) => !ORDER.includes(name)).map((name) => byName.get(name));
   return {kind: 'categoryToolbox', contents: [...ordered, ...rest]};

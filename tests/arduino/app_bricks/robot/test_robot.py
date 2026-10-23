@@ -133,12 +133,12 @@ def test_broadcast_runs_the_receivers_and_can_wait(calls):
     assert seen == ["go"]
 
 
-def test_when_true_fires_on_the_rising_edge(calls, fast_poll):
+def test_when_fires_on_the_rising_edge(calls, fast_poll):
     robot = Robot()
     flag = {"value": False}
     fired = []
 
-    @robot.when_true(lambda: flag["value"])
+    @robot.when(lambda: flag["value"])
     def on_flag():
         fired.append(1)
 
@@ -185,3 +185,26 @@ def test_a_failing_handler_is_logged_not_raised(calls):
         raise RuntimeError("boom")
 
     robot.broadcast("boom", wait=True)
+
+
+def test_a_running_handler_is_not_started_again(calls, fast_poll):
+    robot = Robot()
+    flag = {"value": False}
+    release = threading.Event()
+    started = []
+
+    @robot.when(lambda: flag["value"])
+    def slow():
+        started.append(1)
+        release.wait()
+
+    robot.start()
+    flag["value"] = True
+    wait_for(lambda: len(started) == 1)
+    flag["value"] = False
+    time.sleep(0.02)
+    flag["value"] = True
+    time.sleep(0.02)
+    assert started == [1], "the condition turned true again while the handler was running"
+    release.set()
+    robot.stop()

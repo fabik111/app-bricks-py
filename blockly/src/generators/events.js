@@ -6,15 +6,9 @@
 // When the framework declares event decorators (program.events in its blocks.yaml) each stack is a decorated
 // function the framework runs; otherwise the stacks are plain functions run as threads by program.js.
 
-import {POLL} from '../program.js';
-
 const q = JSON.stringify;
 
 export function install(gen, Order) {
-  // Unindented, the callers indent the whole function body
-  const body = (codes) => (codes.length ? codes.join('') : 'pass\n');
-  const define = (generator, decorator, name, fnBody) => `${decorator ? `${decorator}\n` : ''}def ${name}():\n${generator.arduino.indent(fnBody)}`;
-
   gen.forBlock['event_when_program_starts'] = function (block, generator) {
     const {ctx} = generator.arduino;
     const last = lastBlock(block);
@@ -30,63 +24,22 @@ export function install(gen, Order) {
     }
     const decorator = generator.arduino.event('program_starts');
     const name = generator.arduino.stackName('when_program_starts');
-    const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
-    ctx.stacks.push({kind: 'start', name, code: define(generator, decorator, name, fnBody)});
+    ctx.stacks.push({kind: 'start', name, code: generator.arduino.define(decorator, name, generator.arduino.functionBody(block))});
     return '';
   };
 
-  const eventHat = (base, key, comment, condition) =>
-    function (block, generator) {
-      const {ctx} = generator.arduino;
-      const name = generator.arduino.stackName(base);
-      const decorator = generator.arduino.event(key, condition(block, generator));
-      if (decorator) {
-        // The framework polls the condition and runs the function when it turns true
-        const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
-        ctx.stacks.push({kind: 'event', name, code: define(generator, decorator, name, fnBody)});
-        return '';
-      }
-      generator.arduino.useStdlib('time');
-      const cond = condition(block, generator).CONDITION;
-      const codes = generator.arduino.chain(block);
-      const I = generator.INDENT;
-      const code = [
-        `def ${name}():`,
-        `${I}# ${comment(block, generator)}`,
-        generator.arduino.indent(generator.arduino.globals(block)).trimEnd(),
-        `${I}was_true = False`,
-        `${I}while True:`,
-        `${I}${I}is_true = ${cond}`,
-        `${I}${I}if is_true and not was_true:`,
-        generator.prefixLines(body(codes), `${I}${I}${I}`).trimEnd(),
-        `${I}${I}was_true = is_true`,
-        `${I}${I}${POLL}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-      ctx.stacks.push({kind: 'event', name, code});
-      return '';
-    };
+  gen.forBlock['event_when_timer'] = function (block, generator) {
+    const VALUE = generator.valueToCode(block, 'VALUE', Order.NONE) || '0';
+    const CONDITION = `${generator.arduino.timer()} > ${generator.valueToCode(block, 'VALUE', Order.RELATIONAL) || '0'}`;
+    generator.arduino.conditionStack(block, 'when_timer', 'timer', {VALUE, CONDITION}, `when timer > ${VALUE}`);
+    return '';
+  };
 
-  gen.forBlock['event_when_timer'] = eventHat(
-    'when_timer',
-    'timer',
-    (block, generator) => `when timer > ${generator.valueToCode(block, 'VALUE', Order.NONE) || '0'}`,
-    (block, generator) => {
-      const VALUE = generator.valueToCode(block, 'VALUE', Order.NONE) || '0';
-      return {VALUE, CONDITION: `${generator.arduino.timer()} > ${generator.valueToCode(block, 'VALUE', Order.RELATIONAL) || '0'}`};
-    },
-  );
-
-  gen.forBlock['event_when_condition'] = eventHat(
-    'when_condition',
-    'condition',
-    (block, generator) => `when ${generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False'}`,
-    (block, generator) => {
-      const CONDITION = generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False';
-      return {CONDITION};
-    },
-  );
+  gen.forBlock['event_when_condition'] = function (block, generator) {
+    const CONDITION = generator.valueToCode(block, 'CONDITION', Order.NONE) || 'False';
+    generator.arduino.conditionStack(block, 'when_condition', 'condition', {CONDITION}, `when ${CONDITION}`);
+    return '';
+  };
 
   gen.forBlock['event_when_received'] = function (block, generator) {
     const {ctx} = generator.arduino;
@@ -94,8 +47,7 @@ export function install(gen, Order) {
     const slug = message.replace(/\W+/g, '_').toLowerCase();
     const decorator = generator.arduino.event('event', {MESSAGE: q(message)});
     const name = generator.arduino.stackName(decorator ? `on_${slug}` : `when_i_receive_${slug}`);
-    const fnBody = generator.arduino.globals(block) + body(generator.arduino.chain(block));
-    ctx.stacks.push({kind: 'receiver', name, message, code: define(generator, decorator, name, fnBody)});
+    ctx.stacks.push({kind: 'receiver', name, message, code: generator.arduino.define(decorator, name, generator.arduino.functionBody(block))});
     if (!ctx.receivers.has(message)) ctx.receivers.set(message, []);
     ctx.receivers.get(message).push(name);
     return '';

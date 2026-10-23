@@ -1,0 +1,4 @@
+id: arduino:distance_sensor
+name: Distance Sensor
+description: 'Read an ultrasonic distance sensor by port, in cm, inches or percent. API placeholder for the blocks editor.'
+category: miscellaneous
