@@ -4,9 +4,13 @@
 
 """Unit tests for the Robot brick, with the Bridge replaced by a recorder."""
 
+import threading
+import time
+
 import pytest
 
 from arduino.app_bricks.robot import Robot
+from arduino.app_bricks.robot import robot as robot_module
 from arduino.app_utils import Bridge
 
 
@@ -20,6 +24,21 @@ def calls(monkeypatch):
 
     monkeypatch.setattr(Bridge, "call", call)
     return recorded
+
+
+@pytest.fixture
+def fast_poll(monkeypatch):
+    monkeypatch.setattr(robot_module, "POLL_INTERVAL", 0.001)
+
+
+def wait_for(predicate, timeout=1.0):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.001)
+
+
+# -- movement -------------------------------------------------------------
 
 
 def test_start_tells_the_sketch_the_default_pair(calls):
@@ -78,3 +97,91 @@ def test_start_at_speeds(calls):
 def test_set_acceleration_sends_the_preset(calls):
     Robot().set_acceleration("slow")
     assert calls == [("robot_set_acceleration", 1000, 1000)]
+
+
+# -- events ---------------------------------------------------------------
+
+
+def test_program_start_handlers_run_in_threads_on_start(calls):
+    robot = Robot()
+    seen = []
+
+    @robot.when_program_starts
+    def first():
+        seen.append(("first", threading.current_thread() is not threading.main_thread()))
+
+    @robot.when_program_starts
+    def second():
+        seen.append(("second", True))
+
+    robot.start()
+    wait_for(lambda: len(seen) == 2)
+    assert sorted(seen) == [("first", True), ("second", True)]
+    robot.stop()
+
+
+def test_broadcast_runs_the_receivers_and_can_wait(calls):
+    robot = Robot()
+    seen = []
+
+    @robot.when_event("go")
+    def on_go():
+        seen.append("go")
+
+    robot.broadcast("other")
+    robot.broadcast("go", wait=True)
+    assert seen == ["go"]
+
+
+def test_when_true_fires_on_the_rising_edge(calls, fast_poll):
+    robot = Robot()
+    flag = {"value": False}
+    fired = []
+
+    @robot.when_true(lambda: flag["value"])
+    def on_flag():
+        fired.append(1)
+
+    robot.start()
+    time.sleep(0.02)
+    assert fired == []
+    flag["value"] = True
+    wait_for(lambda: len(fired) == 1)
+    time.sleep(0.02)
+    assert fired == [1], "a condition that stays true fires once"
+    flag["value"] = False
+    time.sleep(0.02)
+    flag["value"] = True
+    wait_for(lambda: len(fired) == 2)
+    robot.stop()
+
+
+def test_when_timer_after_uses_the_timer(calls, fast_poll, monkeypatch):
+    now = {"t": 100.0}
+    monkeypatch.setattr(robot_module.time, "monotonic", lambda: now["t"])
+    robot = Robot()
+    fired = []
+
+    @robot.when_timer_after(5)
+    def on_timer():
+        fired.append(robot.timer())
+
+    robot.start()
+    now["t"] = 103.0
+    time.sleep(0.02)
+    assert fired == []
+    now["t"] = 106.0
+    wait_for(lambda: fired == [6.0])
+    robot.reset_timer()
+    assert robot.timer() == 0.0
+    robot.stop()
+
+
+def test_a_failing_handler_is_logged_not_raised(calls):
+    robot = Robot()
+
+    @robot.when_event("boom")
+    def on_boom():
+        raise RuntimeError("boom")
+
+    robot.broadcast("boom", wait=True)

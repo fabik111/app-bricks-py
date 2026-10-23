@@ -3,6 +3,25 @@ instance: robot = Robot()
 category: Movement
 colour: "#FF4FA7"
 
+# How a program runs, for the editor's program shell. The robot plays the SPIKE hub: the event stacks are
+# functions decorated from its instance, which App.run() starts along with the bricks.
+program:
+  imports: ["from arduino.app_utils import App"]
+  run: "App.run(user_loop={{loop}})"        # {{loop}} is the function to call repeatedly
+  run_idle: "App.run()"                      # nothing to call, the decorated events run
+  stop: raise StopIteration                  # ends the app from inside the loop function
+  stop_from_thread: "{{instance}}.stop_program()"
+  starts_instances: true                     # instances are started by run, so blocks of requires_start bricks cannot run before it
+  events:
+    program_starts: "@{{instance}}.when_program_starts"
+    timer: "@{{instance}}.when_timer_after({{VALUE}})"
+    condition: "@{{instance}}.when_true(lambda: {{CONDITION}})"
+    event: "@{{instance}}.when_event({{MESSAGE}})"
+    broadcast: "{{instance}}.broadcast({{MESSAGE}})"
+    broadcast_wait: "{{instance}}.broadcast({{MESSAGE}}, wait=True)"
+    timer_value: "{{instance}}.timer()"
+    reset_timer: "{{instance}}.reset_timer()"
+
 anchors:
   ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]
   directions: &directions [["forward ↑", forward], ["back ↓", back]]

@@ -3,19 +3,15 @@ from arduino.app_bricks.robot import Robot
 from arduino.app_bricks.wave_generator import WaveGenerator
 from arduino.app_utils import App
 
-wave_generator = WaveGenerator()
 robot = Robot()
+wave_generator = WaveGenerator()
 
 
+@robot.when_program_starts
 def when_program_starts():
     wave_generator.play_note(60, 0.5)
     while True:
         robot.move("forward", 1, "rotations")
 
 
-def main():
-    when_program_starts()
-    raise StopIteration  # the stack is done, stop the app
-
-
-App.run(user_loop=main)
+App.run()

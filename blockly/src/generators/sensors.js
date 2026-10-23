@@ -5,9 +5,11 @@
 import {I2} from '../program.js';
 
 export function install(gen, Order) {
-  gen.forBlock['sensor_timer'] = (block, generator) => [`${generator.arduino.timer()}()`, Order.FUNCTION_CALL];
+  gen.forBlock['sensor_timer'] = (block, generator) => [generator.arduino.timer(), Order.FUNCTION_CALL];
 
   gen.forBlock['sensor_reset_timer'] = function (block, generator) {
+    const declared = generator.arduino.event('reset_timer');
+    if (declared) return `${declared}\n`;
     generator.arduino.timer();
     const name = generator.provideFunction_('reset_timer', [
       `def ${generator.FUNCTION_NAME_PLACEHOLDER_}():`,

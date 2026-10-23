@@ -2,7 +2,10 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
+import signal
+import threading
 import time
+from collections.abc import Callable
 from typing import Literal
 
 from arduino.app_utils import Bridge, Logger, brick
@@ -14,6 +17,7 @@ type MoveUnit = Literal["rotations", "degrees", "seconds", "cm", "inches"]
 type DistanceUnit = Literal["cm", "inches"]
 type StopMode = Literal["brake", "hold", "coast"]
 type Acceleration = Literal["slow", "medium", "fast"]
+type Handler = Callable[[], None]
 
 # Acceleration and deceleration in degrees per second squared, the SPIKE presets
 ACCELERATIONS: dict[str, tuple[int, int]] = {"slow": (1000, 1000), "medium": (3000, 3000), "fast": (10000, 10000)}
@@ -24,12 +28,17 @@ CM_PER_INCH = 2.54
 
 @brick
 class Robot:
-    """Drive a two-wheeled robot as a whole: move, steer, start and stop, like a SPIKE motor pair.
+    """Drive a two-wheeled robot as a whole and run its program as events, like a SPIKE hub and its motor pair.
 
-    The commands are high level and the sketch running on the MCU turns them into the motion of the two wheel
-    motors, whose ports the brick tells it. The sketch exposes these Bridge functions (speeds are signed
-    percentages, negative means backwards; steering goes from -100, spin left, through 0, straight, to 100,
-    spin right; units are "rotations", "degrees", "seconds" or "cm", inches are converted to cm here):
+    Movement: move, steer, start and stop, with high-level commands the sketch running on the MCU turns into
+    the motion of the two wheel motors, whose ports the brick tells it. Events: functions decorated with
+    `when_program_starts`, `when_timer_after`, `when_true` and `when_event` run when `App.run()` starts the
+    robot, each in its own thread, and `broadcast` triggers the `when_event` ones; `timer` counts the seconds
+    since the start or the last `reset_timer`, and `stop_program` ends the app.
+
+    The sketch exposes these Bridge functions (speeds are signed percentages, negative means backwards;
+    steering goes from -100, spin left, through 0, straight, to 100, spin right; units are "rotations",
+    "degrees", "seconds" or "cm", inches are converted to cm here):
 
     - `robot_set_motors(left, right)`: the ports of the left and right wheel motors
     - `robot_move(steering, speed, amount, unit)`: start a move of the given amount, returns at once
@@ -53,10 +62,87 @@ class Robot:
         self._pair = (pair[0].upper(), pair[1].upper())
         self._speed = _clamp_percent(speed)
         self._stop_mode: StopMode = "brake"
+        self._starts: list[Handler] = []
+        self._watchers: list[tuple[Callable[[], bool], Handler]] = []
+        self._receivers: dict[str, list[Handler]] = {}
+        self._timer_start = time.monotonic()
+        self._running = threading.Event()
+
+    # -- lifecycle, called by App.run() -------------------------------------
 
     def start(self) -> None:
-        """Called by App.run(): tells the sketch which motors drive the wheels."""
+        """Tells the sketch which motors drive the wheels, then runs the program's events."""
         Bridge.call("robot_set_motors", *self._pair)
+        self._running.set()
+        self._timer_start = time.monotonic()
+        for handler in self._starts:
+            _spawn(handler)
+        if self._watchers:
+            threading.Thread(target=self._watch, daemon=True).start()
+
+    def stop(self) -> None:
+        """Stops the events and the robot."""
+        self._running.clear()
+        self.stop_moving()
+
+    # -- events ---------------------------------------------------------------
+
+    def when_program_starts(self, handler: Handler) -> Handler:
+        """Decorator: run the function once when the program starts."""
+        self._starts.append(handler)
+        return handler
+
+    def when_timer_after(self, seconds: float) -> Callable[[Handler], Handler]:
+        """Decorator: run the function each time the timer passes the given seconds."""
+        return self.when_true(lambda: self.timer() > seconds)
+
+    def when_true(self, condition: Callable[[], bool]) -> Callable[[Handler], Handler]:
+        """Decorator: run the function each time the condition turns true."""
+
+        def decorator(handler: Handler) -> Handler:
+            self._watchers.append((condition, handler))
+            return handler
+
+        return decorator
+
+    def when_event(self, name: str) -> Callable[[Handler], Handler]:
+        """Decorator: run the function each time the event is broadcast."""
+
+        def decorator(handler: Handler) -> Handler:
+            self._receivers.setdefault(name, []).append(handler)
+            return handler
+
+        return decorator
+
+    def broadcast(self, name: str, wait: bool = False) -> None:
+        """Run every function registered for the event, in threads, waiting for them to finish if asked."""
+        threads = [_spawn(handler) for handler in self._receivers.get(name, [])]
+        if wait:
+            for thread in threads:
+                thread.join()
+
+    def timer(self) -> float:
+        """Seconds since the program started or the timer was reset."""
+        return time.monotonic() - self._timer_start
+
+    def reset_timer(self) -> None:
+        """Restart the timer from zero."""
+        self._timer_start = time.monotonic()
+
+    def stop_program(self) -> None:
+        """End the app, from any event."""
+        signal.raise_signal(signal.SIGTERM)
+
+    def _watch(self) -> None:
+        """Polls the conditions and runs a handler each time its condition turns true."""
+        was_true = [False] * len(self._watchers)
+        while self._running.is_set():
+            for i, (condition, handler) in enumerate(self._watchers):
+                is_true = bool(condition())
+                if is_true and not was_true[i]:
+                    _spawn(handler)
+                was_true[i] = is_true
+            time.sleep(POLL_INTERVAL)
 
     # -- configuration ----------------------------------------------------
 
@@ -97,24 +183,20 @@ class Robot:
     # -- moves, non blocking ----------------------------------------------
 
     def start_moving(self, direction: Direction = "forward") -> None:
-        """Start moving straight in a direction, until `stop`."""
+        """Start moving straight in a direction, until `stop_moving`."""
         self.start_steer(0, direction)
 
     def start_steer(self, steering: float, direction: Direction = "forward") -> None:
-        """Start moving with a steering, until `stop`."""
+        """Start moving with a steering, until `stop_moving`."""
         Bridge.call("robot_start", _steering(steering), _sign(direction) * self._speed)
 
     def start_at_speeds(self, left: float, right: float) -> None:
-        """Start moving with the left and right wheels at their own signed speeds in percent, until `stop`."""
+        """Start moving with the left and right wheels at their own signed speeds in percent, until `stop_moving`."""
         Bridge.call("robot_start_speeds", _clamp_percent(left), _clamp_percent(right))
 
     def stop_moving(self) -> None:
         """Stop the robot with the stop mode."""
         Bridge.call("robot_stop", self._stop_mode)
-
-    def stop(self) -> None:
-        """Called by App.run() on shutdown: stops the robot."""
-        self.stop_moving()
 
     # -- internals --------------------------------------------------------
 
@@ -122,6 +204,20 @@ class Robot:
         """Block until the robot no longer reports a move in progress."""
         while Bridge.call("robot_is_moving"):
             time.sleep(POLL_INTERVAL)
+
+
+def _spawn(handler: Handler) -> threading.Thread:
+    """Runs an event handler in its own thread, logging an exception instead of losing it."""
+
+    def run() -> None:
+        try:
+            handler()
+        except Exception:
+            logger.exception(f"Error in {handler.__name__}")
+
+    thread = threading.Thread(target=run, name=handler.__name__, daemon=True)
+    thread.start()
+    return thread
 
 
 def _cm(value: float, unit: str) -> float:

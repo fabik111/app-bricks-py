@@ -116,14 +116,14 @@ Python is the code the generator emits, with argument names in place of the bloc
 | when [VALUE] is up | `flipperevents_whenOrientation` | `future-brick` |  |  | imu brick (up face) |
 | when [EVENT] | `flipperevents_whenGesture` | `future-brick` |  |  | imu brick (gesture) |
 | when [BUTTON] Button [EVENT] | `flipperevents_whenButton` | `future-brick` |  |  | buttons brick, UNO Q has no hub buttons |
-| when [CONDITION] | `flipperevents_whenCondition` | `python` | `event_when_condition` | `def when_condition():` | polling thread with edge detection, body runs when the condition turns true |
-| when program starts | `flipperevents_whenProgramStarts` | `python` | `event_when_program_starts` | `def when_program_starts():` | when it is the only hat and ends with forever, becomes top-level setup plus loop() |
+| when [CONDITION] | `flipperevents_whenCondition` | `python` | `event_when_condition` | `@robot.when_true(lambda: condition)` | polling thread with edge detection, body runs when the condition turns true |
+| when program starts | `flipperevents_whenProgramStarts` | `python` | `event_when_program_starts` | `@robot.when_program_starts` | when it is the only hat and ends with forever, becomes top-level setup plus loop() |
 | [PORT] when [COMPARATOR] [VALUE] [UNIT] | `flipperevents_whenDistance` | `future-brick` |  |  | distance_sensor brick |
-| when timer > [VALUE] | `flipperevents_whenTimer` | `python` | `event_when_timer` | `def when_timer():` | polling thread with edge detection, body runs when timer() > value turns true |
+| when timer > [VALUE] | `flipperevents_whenTimer` | `python` | `event_when_timer` | `@robot.when_timer_after(value)` | polling thread with edge detection, body runs when timer() > value turns true |
 | when tilted [VALUE] | `flipperevents_whenTilted` | `future-brick` |  |  | imu brick (tilt) |
-| broadcast [message1] | `event_broadcast` | `python` | `event_broadcast` | `broadcast("message1")` | starts the matching RECEIVERS stacks in threads |
-| broadcast [message1] and wait | `event_broadcastandwait` | `python` | `event_broadcast_and_wait` | `broadcast("message1", wait=True)` | also joins the receiver threads |
-| when I receive [message1] | `event_whenbroadcastreceived` | `python` | `event_when_received` | `def on_message1():` | registered in RECEIVERS["message1"] |
+| broadcast [message1] | `event_broadcast` | `python` | `event_broadcast` | `robot.broadcast(message)` | starts the matching RECEIVERS stacks in threads |
+| broadcast [message1] and wait | `event_broadcastandwait` | `python` | `event_broadcast_and_wait` | `robot.broadcast(message, wait=True)` | also joins the receiver threads |
+| when I receive [message1] | `event_whenbroadcastreceived` | `python` | `event_when_received` | `@robot.when_event(message)` | registered in RECEIVERS["message1"] |
 
 ## Word Blocks: Sensors
 
@@ -142,15 +142,15 @@ Python is the code the generator emits, with argument names in place of the bloc
 | [PORT] reflection [COMPARATOR] [VALUE]% ? | `flippersensors_isReflectivity` | `future-brick` |  |  | color_sensor brick (reflected light) |
 | [PORT] reflected light | `flippersensors_reflectivity` | `future-brick` |  |  | color_sensor brick (reflected light) |
 | set yaw angle to 0 | `flippersensors_resetYaw` | `future-brick` |  |  | imu brick (yaw) |
-| timer | `flippersensors_timer` | `python` | `sensor_timer` | `timer()` | helper via provideFunction_, seconds since start or reset_timer() |
-| reset timer | `flippersensors_resetTimer` | `python` | `sensor_reset_timer` | `reset_timer()` | helper via provideFunction_ |
+| timer | `flippersensors_timer` | `python` | `sensor_timer` | `robot.timer()` | helper via provideFunction_, seconds since start or reset_timer() |
+| reset timer | `flippersensors_resetTimer` | `python` | `sensor_reset_timer` | `robot.reset_timer()` | helper via provideFunction_ |
 | Is tilted [VALUE]? | `flippersensors_isTilted` | `future-brick` |  |  | imu brick (tilt) |
 
 ## Word Blocks: Control
 
 | SPIKE block | opcode | status | Blockly block | Python | note |
 |---|---|---|---|---|---|
-| stop [STOP_OPTION] | `flippercontrol_stop` | `python` | `control_stop` | `raise StopIteration` | "this stack" emits return; "all" and "and exit program" end the app, with signal.raise_signal(signal.SIGTERM) when stacks run in threads |
+| stop [STOP_OPTION] | `flippercontrol_stop` | `python` | `control_stop` | `raise StopIteration` | "this stack" emits return; "all" and "and exit program" end the app, robot.stop_program() from an event |
 | stop other stacks | `flippercontrol_stopOtherStacks` | `not-supported` |  |  | no way to stop other threads from a stack |
 | wait (1) seconds | `control_wait` | `python` | `control_wait` | `time.sleep(seconds)` |  |
 | repeat (10) | `control_repeat` | `blockly` | `controls_repeat_ext` | `for count in range(10):` |  |

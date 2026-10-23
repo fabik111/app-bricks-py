@@ -11,7 +11,7 @@ import * as controlBlocks from './blocks/control.js';
 import * as eventsBlocks from './blocks/events.js';
 import * as operatorsBlocks from './blocks/operators.js';
 import * as sensorsBlocks from './blocks/sensors.js';
-import {installDeclared} from './declared.js';
+import {installDeclared, parseInstance} from './declared.js';
 import * as events from './generators/events.js';
 import * as control from './generators/control.js';
 import * as operators from './generators/operators.js';
@@ -36,7 +36,7 @@ export function install(Blockly, python, declarations = []) {
   // At most one declaration says how a program runs; without it the shell is plain Python
   const programs = declarations.filter((d) => d.program);
   if (programs.length > 1) throw new Error(`several declarations have a program section: ${programs.map((d) => d.module).join(', ')}`);
-  setShell(python, programs[0]?.program);
+  setShell(python, programs[0], programs[0] && parseInstance(programs[0]));
   return {toolbox: buildToolbox(categories), blockTypes: [...blockDefinitions.map((b) => b.type), ...declaredTypes]};
 }
 

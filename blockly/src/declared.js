@@ -52,7 +52,7 @@ export function installDeclared(Blockly, python, declarations) {
   return categories;
 }
 
-function parseInstance(declaration) {
+export function parseInstance(declaration) {
   if (!declaration.instance) return null;
   const match = /^(\w+)\s*=\s*(\w+)\(/.exec(declaration.instance.trim());
   if (!match) throw new Error(`${declaration.module}: instance must look like "name = Class()", got "${declaration.instance}"`);
