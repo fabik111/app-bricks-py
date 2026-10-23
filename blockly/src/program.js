@@ -154,7 +154,8 @@ export function installProgram(Blockly, python) {
     /**
      * Records a stack that runs when a condition turns true: a function with the shell's `condition` decorator,
      * or, without a decorating shell, a polling loop with edge detection. vars carries CONDITION and whatever
-     * the decorator template needs (VALUE for the timer).
+     * the decorator template needs (VALUE for the timer); with key 'changed' it carries VALUE, a reading the
+     * stack runs on when it changes.
      */
     conditionStack(hat, base, key, vars, comment) {
       const name = this.stackName(base);
@@ -166,16 +167,18 @@ export function installProgram(Blockly, python) {
       this.useStdlib('time');
       const I = gen.INDENT;
       const codes = this.chain(hat);
+      const body = gen.prefixLines(codes.length ? codes.join('') : 'pass\n', `${I}${I}${I}`).trimEnd();
+      const changed = key === 'changed';
       const code = [
         `def ${name}():`,
         `${I}# ${comment}`,
         this.indent(this.globals(hat)).trimEnd(),
-        `${I}was_true = False`,
+        changed ? `${I}last = ${vars.VALUE}` : `${I}was_true = False`,
         `${I}while True:`,
-        `${I}${I}is_true = ${vars.CONDITION}`,
-        `${I}${I}if is_true and not was_true:`,
-        gen.prefixLines(codes.length ? codes.join('') : 'pass\n', `${I}${I}${I}`).trimEnd(),
-        `${I}${I}was_true = is_true`,
+        changed ? `${I}${I}value = ${vars.VALUE}` : `${I}${I}is_true = ${vars.CONDITION}`,
+        changed ? `${I}${I}if value != last:` : `${I}${I}if is_true and not was_true:`,
+        body,
+        changed ? `${I}${I}last = value` : `${I}${I}was_true = is_true`,
         `${I}${I}${POLL}`,
       ]
         .filter(Boolean)

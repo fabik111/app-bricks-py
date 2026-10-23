@@ -17,6 +17,7 @@
 //   blocks:
 //     motor_run:                       the Blockly block type
 //       kind: statement                statement | reporter | boolean | hat, whose python is the condition that runs the stack
+//       trigger: changed               for a hat: run the stack when the python value changes instead
 //       category: More Motors          optional override
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
@@ -44,7 +45,7 @@ export function installDeclared(Blockly, python, declarations) {
       const {definition, order} = blockDefinition(type, spec, declaration.colour);
       Blockly.common.defineBlocksWithJsonArray([definition]);
       const render = blockGenerator(spec, order, instance, declaration, Order);
-      gen.forBlock[type] = spec.kind === 'hat' ? hatGenerator(type, render, instance) : render;
+      gen.forBlock[type] = spec.kind === 'hat' ? hatGenerator(type, spec, render, instance) : render;
       if (spec.kind === 'hat') HAT_TYPES.add(type);
       if (declaration.requires_start) gen.arduino.requiresStart.add(type);
 
@@ -129,12 +130,16 @@ function blockGenerator(spec, order, instance, declaration, Order) {
 }
 
 /** A declared hat: its rendered template is the condition of a stack, see program.js conditionStack. */
-function hatGenerator(type, renderCondition, instance) {
+function hatGenerator(type, spec, renderTemplate, instance) {
   // The function is named after the brick: when_distance_sensor
   const base = `when_${instance ? instance.name : type}`;
+  // The template is a condition the stack runs on when it turns true, or, with `trigger: changed`, a reading
+  // the stack runs on when it changes value
+  const changed = spec.trigger === 'changed';
   return function (block, generator) {
-    const [condition] = renderCondition(block, generator);
-    generator.arduino.conditionStack(block, base, 'condition', {CONDITION: condition}, `when ${condition}`);
+    const [expression] = renderTemplate(block, generator);
+    const vars = changed ? {VALUE: expression} : {CONDITION: expression};
+    generator.arduino.conditionStack(block, base, changed ? 'changed' : 'condition', vars, `when ${expression}${changed ? ' changes' : ''}`);
     return '';
   };
 }

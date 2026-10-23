@@ -17,7 +17,7 @@ It is the Python side of the `robot_*` blocks and of the event, timer and broadc
 - Start and stop, with brake, hold or coast
 - Drive the left and right wheels at their own speeds
 - Wheel motor ports, speed, distance per wheel rotation and acceleration presets
-- Events: `when_program_starts`, `when_timer_after`, `when`, `when_event` and `broadcast`, a timer, and `stop_program`
+- Events: `when_program_starts`, `when_timer_after`, `when`, `when_changed`, `when_event` and `broadcast`, usable as decorators or as callbacks, a timer, and `stop_program`
 
 ## Usage
 
@@ -66,7 +66,7 @@ def stop_motor():
 App.run()
 ```
 
-`App.run()` calls the brick's `start()`, which tells the sketch the wheel motor ports and runs the events: each `when_program_starts` function in its own thread, and a watcher that runs a `when_timer_after` or `when` function each time its condition turns true. `broadcast` runs the `when_event` functions of that name, in threads, waiting for them when asked. `stop()` on shutdown stops the robot. The block methods for moving are `start_moving` and `stop_moving`.
+`App.run()` calls the brick's `start()`, which tells the sketch the wheel motor ports and runs the events: each `when_program_starts` function in its own thread, and a watcher that runs a `when_timer_after` or `when` function each time its condition turns true. `broadcast` runs the `when_event` functions of that name, in threads, waiting for them when asked. Every registration also works as a plain call, `robot.when(lambda: distance_sensor.distance("A") < 10, stop_robot)`, for programs written by hand; sensors take part as predicates, the robot polls them. `stop()` on shutdown stops the robot. The block methods for moving are `start_moving` and `stop_moving`.
 
 ## Sketch contract
 

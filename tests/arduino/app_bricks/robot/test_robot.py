@@ -208,3 +208,31 @@ def test_a_running_handler_is_not_started_again(calls, fast_poll):
     assert started == [1], "the condition turned true again while the handler was running"
     release.set()
     robot.stop()
+
+
+def test_registrations_also_work_as_callbacks(calls):
+    robot = Robot()
+    seen = []
+    robot.when_event("go", lambda: seen.append("go"))
+    robot.broadcast("go", wait=True)
+    assert seen == ["go"]
+
+    def handler():
+        pass
+
+    assert robot.when(lambda: False, handler) is handler, "the callback form returns the handler"
+
+
+def test_when_changed_fires_on_each_new_value(calls, fast_poll):
+    robot = Robot()
+    reading = {"value": 0}
+    seen = []
+    robot.when_changed(lambda: reading["value"], lambda: seen.append(reading["value"]))
+    robot.start()
+    time.sleep(0.02)
+    assert seen == [], "the first reading is the baseline"
+    reading["value"] = 1
+    wait_for(lambda: seen == [1])
+    reading["value"] = 2
+    wait_for(lambda: seen == [1, 2])
+    robot.stop()
