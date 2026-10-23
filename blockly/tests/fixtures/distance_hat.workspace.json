@@ -1,0 +1,54 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "event_when_program_starts",
+        "x": 20,
+        "y": 20,
+        "next": {
+          "block": {
+            "type": "robot_start",
+            "fields": {"DIRECTION": "forward"},
+            "next": {
+              "block": {
+                "type": "control_wait_until",
+                "inputs": {
+                  "CONDITION": {
+                    "block": {
+                      "type": "distance_sensor_is",
+                      "fields": {"PORT": "A", "COMPARATOR": ">", "UNIT": "cm"},
+                      "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 50}}}}
+                    }
+                  }
+                },
+                "next": {"block": {"type": "light_power_button", "fields": {"COLOR": "6"}}}
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "distance_sensor_when",
+        "x": 20,
+        "y": 300,
+        "fields": {"PORT": "A", "COMPARATOR": "<", "UNIT": "cm"},
+        "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 10}}}},
+        "next": {
+          "block": {
+            "type": "robot_stop",
+            "next": {
+              "block": {
+                "type": "sound_beep_for",
+                "inputs": {
+                  "NOTE": {"shadow": {"type": "math_number", "fields": {"NUM": 72}}},
+                  "DURATION": {"shadow": {"type": "math_number", "fields": {"NUM": 0.3}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

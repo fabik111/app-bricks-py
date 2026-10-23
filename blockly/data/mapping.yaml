@@ -274,7 +274,7 @@ flipperevents_whenButton:
 flipperevents_whenCondition:
   status: python
   block: event_when_condition
-  python: "@robot.when_true(lambda: condition)"
+  python: "@robot.when(lambda: condition)"
   note: polling thread with edge detection, body runs when the condition turns true
 flipperevents_whenProgramStarts:
   status: python
@@ -282,10 +282,10 @@ flipperevents_whenProgramStarts:
   python: "@robot.when_program_starts"
   note: when it is the only hat and ends with forever, becomes top-level setup plus loop()
 flipperevents_whenDistance:
-  status: future-brick
-  block: null
-  python: null
-  note: distance_sensor brick
+  status: new-brick
+  block: distance_sensor_when
+  python: "@robot.when(lambda: distance_sensor.distance(port, unit) comparator value)"
+  note: distance_sensor brick (API placeholder), the hat is the condition in the robot decorator; "exactly at" emits ==
 flipperevents_whenTimer:
   status: python
   block: event_when_timer
@@ -312,15 +312,15 @@ flippersensors_color:
   python: null
   note: color_sensor brick
 flippersensors_isDistance:
-  status: future-brick
-  block: null
-  python: null
-  note: distance_sensor brick
+  status: new-brick
+  block: distance_sensor_is
+  python: distance_sensor.distance(port, unit) comparator value
+  note: distance_sensor brick (API placeholder); "exactly at" emits ==
 flippersensors_distance:
-  status: future-brick
-  block: null
-  python: null
-  note: distance_sensor brick
+  status: new-brick
+  block: distance_sensor_distance
+  python: distance_sensor.distance(port, unit)
+  note: distance_sensor brick (API placeholder); unit "%" | "cm" | "inches"
 flippersensors_isPressed:
   status: future-brick
   block: null
@@ -590,10 +590,10 @@ horizontalevents_whenTilted:
   python: null
   note: imu brick (tilt)
 horizontalevents_whenCloserThan:
-  status: future-brick
-  block: null
-  python: null
-  note: distance_sensor brick
+  status: new-brick
+  block: distance_sensor_when
+  python: "@robot.when(lambda: distance_sensor.distance(port, \"cm\") < value)"
+  note: same as flipperevents_whenDistance, the block adds a port field
 horizontalevents_whenLouderThan:
   status: not-supported
   block: null

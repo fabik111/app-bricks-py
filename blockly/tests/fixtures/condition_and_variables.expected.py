@@ -26,7 +26,7 @@ def when_program_starts():
             motor.stop_motor("A")
 
 
-@robot.when_true(lambda: count > 10)
+@robot.when(lambda: count > 10)
 def when_condition():
     robot.stop_moving()
     robot.stop_program()  # stop the app

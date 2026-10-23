@@ -6,9 +6,9 @@ Every LEGO SPIKE App 3 block (232) and what it becomes in the Arduino blocks edi
 
 - `blockly` (49): Blockly built-in block and its stock Python generator
 - `python` (16): custom block, plain Python with no brick
-- `new-brick` (35): brick introduced in this PoC (motor, robot)
+- `new-brick` (39): brick introduced in this PoC (motor, robot)
 - `existing-brick` (7): brick or utility that already exists (WaveGenerator, Leds)
-- `future-brick` (32): needs a brick that does not exist yet
+- `future-brick` (28): needs a brick that does not exist yet
 - `not-supported` (93): no sensible counterpart on the board
 
 Python is the code the generator emits, with argument names in place of the block inputs. Enum arguments are lower-case string literals matching the block menu text.
@@ -116,9 +116,9 @@ Python is the code the generator emits, with argument names in place of the bloc
 | when [VALUE] is up | `flipperevents_whenOrientation` | `future-brick` |  |  | imu brick (up face) |
 | when [EVENT] | `flipperevents_whenGesture` | `future-brick` |  |  | imu brick (gesture) |
 | when [BUTTON] Button [EVENT] | `flipperevents_whenButton` | `future-brick` |  |  | buttons brick, UNO Q has no hub buttons |
-| when [CONDITION] | `flipperevents_whenCondition` | `python` | `event_when_condition` | `@robot.when_true(lambda: condition)` | polling thread with edge detection, body runs when the condition turns true |
+| when [CONDITION] | `flipperevents_whenCondition` | `python` | `event_when_condition` | `@robot.when(lambda: condition)` | polling thread with edge detection, body runs when the condition turns true |
 | when program starts | `flipperevents_whenProgramStarts` | `python` | `event_when_program_starts` | `@robot.when_program_starts` | when it is the only hat and ends with forever, becomes top-level setup plus loop() |
-| [PORT] when [COMPARATOR] [VALUE] [UNIT] | `flipperevents_whenDistance` | `future-brick` |  |  | distance_sensor brick |
+| [PORT] when [COMPARATOR] [VALUE] [UNIT] | `flipperevents_whenDistance` | `new-brick` | `distance_sensor_when` | `@robot.when(lambda: distance_sensor.distance(port, unit) comparator value)` | distance_sensor brick (API placeholder), the hat is the condition in the robot decorator; "exactly at" emits == |
 | when timer > [VALUE] | `flipperevents_whenTimer` | `python` | `event_when_timer` | `@robot.when_timer_after(value)` | polling thread with edge detection, body runs when timer() > value turns true |
 | when tilted [VALUE] | `flipperevents_whenTilted` | `future-brick` |  |  | imu brick (tilt) |
 | broadcast [message1] | `event_broadcast` | `python` | `event_broadcast` | `robot.broadcast(message)` | starts the matching RECEIVERS stacks in threads |
@@ -132,8 +132,8 @@ Python is the code the generator emits, with argument names in place of the bloc
 | is [BUTTON] button [EVENT]? | `flippersensors_buttonIsPressed` | `future-brick` |  |  | buttons brick, UNO Q has no hub buttons |
 | [PORT] is color [VALUE]? | `flippersensors_isColor` | `future-brick` |  |  | color_sensor brick |
 | [PORT] color | `flippersensors_color` | `future-brick` |  |  | color_sensor brick |
-| [PORT] is [COMPARATOR] [VALUE] [UNIT]? | `flippersensors_isDistance` | `future-brick` |  |  | distance_sensor brick |
-| [PORT] distance in [UNIT] | `flippersensors_distance` | `future-brick` |  |  | distance_sensor brick |
+| [PORT] is [COMPARATOR] [VALUE] [UNIT]? | `flippersensors_isDistance` | `new-brick` | `distance_sensor_is` | `distance_sensor.distance(port, unit) comparator value` | distance_sensor brick (API placeholder); "exactly at" emits == |
+| [PORT] distance in [UNIT] | `flippersensors_distance` | `new-brick` | `distance_sensor_distance` | `distance_sensor.distance(port, unit)` | distance_sensor brick (API placeholder); unit "%" \| "cm" \| "inches" |
 | [PORT] is [OPTION]? | `flippersensors_isPressed` | `future-brick` |  |  | force_sensor brick |
 | [PORT] pressure in [UNIT] | `flippersensors_force` | `future-brick` |  |  | force_sensor brick |
 | is [MOTION]? | `flippersensors_ismotion` | `future-brick` |  |  | imu brick (gesture) |
@@ -325,7 +325,7 @@ Python is the code the generator emits, with argument names in place of the bloc
 | [CHOICE] | `horizontalevents_whenBroadcast` | `python` | `event_when_received` | `def on_blue():` | registered in RECEIVERS["blue"] |
 | [CHOICE] | `horizontalevents_broadcast` | `python` | `event_broadcast` | `broadcast("blue")` |  |
 | [VALUE] | `horizontalevents_whenTilted` | `future-brick` |  |  | imu brick (tilt) |
-| [DISTANCE] | `horizontalevents_whenCloserThan` | `future-brick` |  |  | distance_sensor brick |
+| [DISTANCE] | `horizontalevents_whenCloserThan` | `new-brick` | `distance_sensor_when` | `@robot.when(lambda: distance_sensor.distance(port, "cm") < value)` | same as flipperevents_whenDistance, the block adds a port field |
 | [LOUDNESS] | `horizontalevents_whenLouderThan` | `not-supported` |  |  | unsupported in SPIKE itself, no loudness sensor |
 | [OPTION] | `horizontalevents_whenPressed` | `future-brick` |  |  | force_sensor brick |
 
