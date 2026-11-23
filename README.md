@@ -21,9 +21,68 @@ src/arduino/app_bricks/brick_name/
 └── [assets]                   # Static resources
 ```
 
-A brick that wants to be programmable with blocks declares them in `blocks.yaml`, plain data the blocks editor discovers in the installed library: the shape and label of each block and the one line of Python it stands for. The format is described in [blockly/README.md](blockly/README.md), under "Declaring blocks".
+A brick that wants to be programmable with blocks declares them in `blocks.yaml`, plain data the blocks editor discovers in the installed library: the shape and label of each block and the one line of Python it stands for. The format is described under [Declaring blocks](#declaring-blocks).
 
 Brick usage examples live in the [app-bricks-examples](https://github.com/arduino/app-bricks-examples) repository, under the `bricks/` folder.
+
+## Declaring blocks
+
+A brick opts into block programming by adding one file, `blocks.yaml`, next to its Python. Nothing else: no JavaScript, no registration, no generated manifest. The blocks editor finds the file by scanning the installed library (and any third-party brick package) for `blocks.yaml`, and tags each with the Python module of its folder: `arduino/app_bricks/motor/blocks.yaml` gives `arduino.app_bricks.motor`, `arduino/app_utils/blocks.yaml` gives `arduino.app_utils`. The module is where the declared names are imported from in the generated program. Nothing runs on the library side and nothing is pre-generated: a newly installed brick is in the palette on the next scan.
+
+The file declares the instance the generated program creates, or the names it imports, the palette category, and one entry per block: its shape, its label with the argument slots, the arguments, and the one line of Python it emits as a template. A block of the robot brick:
+
+```yaml
+instance: robot = Robot()        # Robot is imported from the module the file sits in
+category: Movement
+colour: "#FF4FA7"
+requires_start: false            # true when the brick must be started by App.run() before any block runs (sound)
+blocks:
+  robot_move:
+    kind: statement              # statement | reporter | boolean
+    message: "move %DIRECTION for %VALUE %UNIT"
+    tooltip: Move straight for an amount, then continue.
+    args:
+      DIRECTION: {dropdown: [["forward ↑", forward], ["back ↓", back]]}
+      VALUE: {number: 10}
+      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
+    python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+```
+
+- `instance` is the line that creates the brick, with no constructor arguments; configuration is done by blocks. `names: [Leds]` imports names from the module instead, for blocks that call static helpers.
+- `kind`: a `statement` connects above and below, a `reporter` returns a number, a `boolean` a condition, an `event` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`. Sensor events (`when closer than`, `when pressure changed`) are declared this way, see the distance sensor's `blocks.yaml`.
+- `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
+- Arguments: `dropdown` is a list of `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`); `number` and `boolean` are sockets, the number is the default shown in the palette and used when the socket is empty; `text` is a text field.
+- `python` is the template: `{{instance}}` is the instance name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.
+- A block may set its own `category` (a declared category named like an editor one, `Events`, adds its blocks to it) and `imports` (`[time]`, or a full import line). `requires_start` makes the editor avoid running the brick's blocks before `App.run()` has started it.
+- `anchors` is reserved for YAML anchors that keep repeated option lists short; a reader must ignore it.
+
+The YAML is plain data, so the Python tooling of the library never sees templates. The blocks that are not brick-specific, such as control flow, operators and variables, belong to the editor and are not declared here.
+
+### Declaring the program
+
+The editor does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml`. It sits in the robot's, because the robot owns the event decorators:
+
+```yaml
+program:
+  imports: ["from arduino.app_utils import App"]
+  run: "App.run(user_loop={{loop}})"        # the entry point, {{loop}} is the function it calls repeatedly
+  run_idle: "App.run()"                      # the entry point when the events do the work
+  stop: raise StopIteration                  # ends the app from inside the loop function
+  stop_from_thread: "{{instance}}.stop_program()"   # ends the app from an event
+  starts_instances: true                     # the entry point starts the instances, so requires_start blocks cannot run before it
+  events:                                    # the decorators and statements of the event stacks
+    program_starts: "@{{instance}}.when_program_starts"
+    timer: "@{{instance}}.when_timer_after({{VALUE}})"
+    condition: "@{{instance}}.when(lambda: {{CONDITION}})"
+    changed: "@{{instance}}.when_changed(lambda: {{VALUE}})"
+    event: "@{{instance}}.when_event({{MESSAGE}})"
+    broadcast: "{{instance}}.broadcast({{MESSAGE}})"
+    broadcast_wait: "{{instance}}.broadcast({{MESSAGE}}, wait=True)"
+    timer_value: "{{instance}}.timer()"
+    reset_timer: "{{instance}}.reset_timer()"
+```
+
+`{{instance}}` is the declaring brick's instance, imported and created when a template uses it. Only one `blocks.yaml` in the library may have a `program` section.
 
 ## Configuration variables
 
