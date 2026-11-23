@@ -66,7 +66,7 @@ The rules:
 - Each brick a block needs is imported once and instantiated once at the top, with a fixed instance name (`motor`, `robot`, `wave_generator`) and no constructor arguments: configuration is done by blocks (`set movement motors to`, `set movement speed to`).
 - A stack function declares `global` for the variables it assigns, so every stack shares the program's variables.
 - A `when program starts` stack is a function. When it is the only event block in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab program. The setup runs before `App.run()` starts the bricks, so when it contains a sound block (the WaveGenerator would not be running yet) the program takes the event shape below instead.
-- In every other case, each event stack is a function decorated from the robot instance, which owns the events: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program"); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
+- In every other case, each event stack is a function decorated from the robot instance, which owns the events: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program" in the root README); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
 - Indentation is four spaces. Enum arguments are string literals that match the block's menu text in lower case, so `motor.run("A", "clockwise", 1, "rotations")` reads like the block.
 
 ### Block naming
@@ -81,62 +81,9 @@ Block types are named by Arduino domain: `motor_run`, `robot_move`, `sound_beep_
 
 ### Declaring blocks
 
-A brick opts into block programming by adding one file, `blocks.yaml`, next to its Python. Nothing else: no JavaScript, no registration, no generated manifest. The editor finds the file by scanning the installed library (and any third-party brick package) for `blocks.yaml`, and tags each with the Python module of its folder: `arduino/app_bricks/motor/blocks.yaml` gives `arduino.app_bricks.motor`, `arduino/app_utils/blocks.yaml` gives `arduino.app_utils`. The module is where the declared names are imported from in the generated program. Nothing runs on the library side and nothing is pre-generated: a newly installed brick is in the palette on the next scan. Here, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
+The `blocks.yaml` format, with the `program` section that declares how a Bricks app runs, is described in the root [README](../README.md#declaring-blocks). Here, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
 
-The file declares the instance the generated program creates, or the names it imports, the palette category, and one entry per block: its shape, its label with the argument slots, the arguments, and the one line of Python it emits as a template. A block of the robot brick:
-
-```yaml
-instance: robot = Robot()        # Robot is imported from the module the file sits in
-category: Movement
-colour: "#FF4FA7"
-requires_start: false            # true when the brick must be started by App.run() before any block runs (sound)
-blocks:
-  robot_move:
-    kind: statement              # statement | reporter | boolean
-    message: "move %DIRECTION for %VALUE %UNIT"
-    tooltip: Move straight for an amount, then continue.
-    args:
-      DIRECTION: {dropdown: [["forward ↑", forward], ["back ↓", back]]}
-      VALUE: {number: 10}
-      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
-    python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
-```
-
-- `instance` is the line that creates the brick, with no constructor arguments; configuration is done by blocks. `names: [Leds]` imports names from the module instead, for blocks that call static helpers.
-- `kind`: a `statement` connects above and below, a `reporter` returns a number, a `boolean` a condition, an `event` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`. Sensor events (`when closer than`, `when pressure changed`) are declared this way, see the distance sensor's `blocks.yaml`.
-- `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
-- Arguments: `dropdown` is a list of `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`); `number` and `boolean` are sockets, the number is the default shown in the palette and used when the socket is empty; `text` is a text field.
-- `python` is the template: `{{instance}}` is the instance name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.
-- A block may set its own `category` (a declared category named like an editor one, `Events`, adds its blocks to it) and `imports` (`[time]`, or a full import line). `requires_start` makes the engine avoid running the brick's blocks before `App.run()` has started it.
-- `anchors` is reserved for YAML anchors that keep repeated option lists short; a reader must ignore it.
-
-The YAML is plain data, so the Python tooling of the library never sees templates. The blocks that need logic beyond a template (the program shell, events, control flow, the timer, variables) are code in `src/`, not declarations, because they are not brick-specific.
-
-### Declaring the program
-
-The engine does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml`. It sits in the robot's, because the robot owns the event decorators:
-
-```yaml
-program:
-  imports: ["from arduino.app_utils import App"]
-  run: "App.run(user_loop={{loop}})"        # the entry point, {{loop}} is the function it calls repeatedly
-  run_idle: "App.run()"                      # the entry point when the events do the work
-  stop: raise StopIteration                  # ends the app from inside the loop function
-  stop_from_thread: "{{instance}}.stop_program()"   # ends the app from an event
-  starts_instances: true                     # the entry point starts the instances, so requires_start blocks cannot run before it
-  events:                                    # the decorators and statements of the event stacks
-    program_starts: "@{{instance}}.when_program_starts"
-    timer: "@{{instance}}.when_timer_after({{VALUE}})"
-    condition: "@{{instance}}.when(lambda: {{CONDITION}})"
-    changed: "@{{instance}}.when_changed(lambda: {{VALUE}})"
-    event: "@{{instance}}.when_event({{MESSAGE}})"
-    broadcast: "{{instance}}.broadcast({{MESSAGE}})"
-    broadcast_wait: "{{instance}}.broadcast({{MESSAGE}}, wait=True)"
-    timer_value: "{{instance}}.timer()"
-    reset_timer: "{{instance}}.reset_timer()"
-```
-
-`{{instance}}` is the declaring brick's instance, imported and created when a template uses it. Without a `program` section the shell is plain Python: no imports, `while True: loop()`, `raise SystemExit`, and stacks as threads. The setup and `loop()` split, the control flow and the variables are generic Python and stay in the engine.
+The blocks that need logic beyond a template (the program shell, events, control flow, the timer, variables) are code in `src/`, not declarations, because they are not brick-specific. Without a `program` section the shell is plain Python: no imports, `while True: loop()`, `raise SystemExit`, and stacks as threads. The setup and `loop()` split, the control flow and the variables are generic Python and stay in the engine.
 
 ### Hardware assumptions
 
@@ -150,4 +97,3 @@ This folder must not be merged. Before the PR is merged, remove:
 - `tests/arduino/blockly/`, the Python test that reads the fixtures of this folder.
 - The `blockly/node_modules/` entry in `.gitignore`.
 - The `^blockly/tests/fixtures/` entry of `LICENSE_HEADER_EXCLUDE` in `Taskfile.dist.yml`.
-- The link to this README in the root `README.md`. The sections "Declaring blocks" and "Declaring the program" describe the `blocks.yaml` format, which stays in the library, so move them to the library documentation first.
