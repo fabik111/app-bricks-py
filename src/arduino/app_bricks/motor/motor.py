@@ -15,7 +15,7 @@ type RunUnit = Literal["rotations", "degrees", "seconds"]
 type StopMode = Literal["brake", "hold", "coast"]
 type Acceleration = Literal["slow", "medium", "fast"]
 
-# Acceleration and deceleration in degrees per second squared, the SPIKE presets
+# Acceleration and deceleration presets in degrees per second squared
 ACCELERATIONS: dict[str, tuple[int, int]] = {"slow": (1000, 1000), "medium": (3000, 3000), "fast": (10000, 10000)}
 
 POLL_INTERVAL = 0.02
@@ -34,7 +34,7 @@ class Motor:
     """Control motors by port: run for rotations, degrees or seconds, start, stop, speed and position.
 
     Commands take one port, "A", or several, "A+B", in which case the motors run together and a run waits for
-    all of them, as the SPIKE motor blocks do. Readings take one port.
+    all of them. Readings take one port.
 
     The brick is a thin client of the sketch running on the MCU, which drives the motors and exposes these
     Bridge functions (speeds and powers are signed percentages, degrees are signed, ports are letters):
@@ -52,14 +52,14 @@ class Motor:
     - `motor_speed(port) -> int` and `motor_power(port) -> int`: the current speed and power in percent
     - `motor_set_acceleration(port, acceleration, deceleration)`: in degrees per second squared
 
-    Runs block the caller until the motors finish, as the SPIKE blocks do.
+    Runs block the caller until the motors finish.
     """
 
     def __init__(self, default_speed: int = 75) -> None:
         """Create the brick.
 
         Args:
-            default_speed (int): The speed in percent used by runs until `set_speed` changes it, 75 like SPIKE.
+            default_speed (int): The speed in percent used by runs until `set_speed` changes it, 75 by default.
         """
         self._speeds: dict[str, int] = {}
         self._default_speed = default_speed

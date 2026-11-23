@@ -4,7 +4,7 @@ Control motors by port: run for rotations, degrees or seconds, start, stop, spee
 
 ## Overview
 
-The Motor brick drives the motors connected to the MCU, chosen by port letter on every call: one port, `"A"`, or a group that runs together, `"A+B"`, as SPIKE's port picker allows. A run blocks until the motors finish, like the SPIKE motor blocks it is modelled on, so a program reads as a sequence of movements. The brick is a thin client: the sketch does the motor control and exposes a small set of Bridge functions, listed below.
+The Motor brick drives the motors connected to the MCU, chosen by port letter on every call: one port, `"A"`, or a group that runs together, `"A+B"`. A run blocks until the motors finish, so a program reads as a sequence of movements. The brick is a thin client: the sketch does the motor control and exposes a small set of Bridge functions, listed below.
 
 It is the Python side of the `motor_*` blocks of the Blockly editor in `blockly/`.
 

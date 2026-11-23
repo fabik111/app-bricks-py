@@ -1,5 +1,4 @@
-# The board LED, modelled on SPIKE "Light", backed by Leds. Only the Power Button light has a counterpart on
-# UNO Q: the on-board RGB LED, with SPIKE's eleven colours reduced to on/off channels.
+# The board LED, backed by Leds: the on-board RGB LED of UNO Q, with each colour reduced to on/off channels.
 names: [Leds]
 category: Light
 colour: "#A050F0"
@@ -11,7 +10,7 @@ blocks:
     tooltip: Set the colour of the board LED. Only on/off per channel, so nearby colours look the same.
     args:
       COLOR:
-        # SPIKE colour index, and the on/off RGB channels it becomes
+        # The label, the value saved in the workspace, and the on/off RGB channels emitted
         dropdown:
           - [black (off), "0", "0, 0, 0"]
           - [magenta, "1", "1, 0, 1"]

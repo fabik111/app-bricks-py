@@ -1,6 +1,6 @@
 # Blocks for Arduino App Lab, a proof of concept
 
-Block programming for App Lab apps: a Blockly editor whose blocks are modelled on the LEGO SPIKE App 3 ones, and a Python generator that turns a workspace into the `python/main.py` of an app written with Arduino Bricks.
+Block programming for App Lab apps: a Blockly editor whose blocks are declared by the bricks, and a Python generator that turns a workspace into the `python/main.py` of an app written with Arduino Bricks.
 
 This folder stands for what the App Lab team will add to App Lab's own codebase: the editor and its engine. It is not part of the wheel and does not belong to the bricks library; it lives here during the proof of concept so it can be developed against the bricks. The bricks library contributes only data: a `blocks.yaml` next to the Python it describes (a brick, or `app_utils` for the board LED), which the editor discovers by scanning the library, sources today and the wheel file later, with no Python interpreter involved.
 
@@ -8,16 +8,13 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 
 | Path | Content |
 |---|---|
-| `MAPPING.md` | Every SPIKE App 3 block (232) with its outcome: Blockly built-in, existing brick, new brick, or not supported. Generated, do not edit. |
-| `data/spike_blocks.json` | The SPIKE blocks as extracted from the app (opcode, label, arguments, menus, the MicroPython SPIKE generates). The source of `MAPPING.md`. |
-| `data/mapping.yaml` | The hand-written decision for each SPIKE opcode: status, target brick and Python call, Blockly block type. |
 | `src/blocks/`, `src/generators/` | The blocks that need logic beyond a template and their Python generators: events, control, timer, operators. |
 | `src/declared.js` | Turns the `blocks.yaml` declarations found in the library into block definitions, generators and palette entries. |
 | `src/program.js` | Assembles the generated code into a complete `main.py`. |
-| `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in SPIKE's order. |
+| `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in a fixed order. |
 | `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. |
-| `tests/` | Node tests: each `fixtures/<name>.workspace.json` must generate `fixtures/<name>.expected.py`, and the palette and mapping must be consistent. |
-| `tools/` | `declarations.mjs` scans the library for `blocks.yaml` files, `serve.mjs` serves the editor and `/api/blocks`, `build_mapping.py` renders `MAPPING.md`. |
+| `tests/` | Node tests: each `fixtures/<name>.workspace.json` must generate `fixtures/<name>.expected.py`, and the declarations, the generators and the palette must be consistent. |
+| `tools/` | `declarations.mjs` scans the library for `blocks.yaml` files, `serve.mjs` serves the editor and `/api/blocks`. |
 
 ## Run it
 
@@ -26,7 +23,6 @@ cd blockly
 npm install
 npm test            # generator tests
 npm run serve       # editor at http://localhost:8765/editor/
-python3 tools/build_mapping.py   # regenerate MAPPING.md and check every opcode is mapped
 ```
 
 The generated programs are also checked from the Python side: `tests/arduino/blockly/test_generated_programs.py` (run by `task test:bricks`) parses every `expected.py`, resolves its imports and checks each brick call against the brick's real signature, so a generator that calls a method the brick does not have, or with the wrong arguments, fails the test suite.
@@ -35,7 +31,7 @@ The generated programs are also checked from the Python side: `tests/arduino/blo
 
 ### Where the blocks run
 
-SPIKE compiles blocks into a program that runs on the hub. App Lab is the same shape: an app is a program that runs on the board. So blocks become the app's `main.py`, generated on every change by the editor. The alternative, running the blocks in the browser and sending one command per block over a socket (what LEGO's Coding Canvas does), is not pursued here.
+An App Lab app is a program that runs on the board. So blocks become the app's `main.py`, generated on every change by the editor. The alternative, running the blocks in the browser and sending one command per block over a socket, is not pursued here.
 
 ### The generated program
 
@@ -66,20 +62,20 @@ App.run(user_loop=loop)
 The rules:
 
 - Each brick a block needs is imported once and instantiated once at the top, with a fixed instance name (`motor`, `robot`, `wave_generator`) and no constructor arguments: configuration is done by blocks (`set movement motors to`, `set movement speed to`).
-- A stack function declares `global` for the variables it assigns, so every stack shares the program's variables as in SPIKE.
-- A `when program starts` stack is a function. When it is the only event block in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab program and covers the typical SPIKE project. The setup runs before `App.run()` starts the bricks, so when it contains a sound block (the WaveGenerator would not be running yet) the program takes the thread shape below instead.
-- In every other case, each event stack is a function decorated from the robot instance, which plays the SPIKE hub: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program"); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
+- A stack function declares `global` for the variables it assigns, so every stack shares the program's variables.
+- A `when program starts` stack is a function. When it is the only event block in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab program. The setup runs before `App.run()` starts the bricks, so when it contains a sound block (the WaveGenerator would not be running yet) the program takes the event shape below instead.
+- In every other case, each event stack is a function decorated from the robot instance, which owns the events: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program"); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
 - Indentation is four spaces. Enum arguments are string literals that match the block's menu text in lower case, so `motor.run("A", "clockwise", 1, "rotations")` reads like the block.
 
 ### Block naming
 
-Block types are named by Arduino domain, not by SPIKE opcode: `motor_run`, `robot_move`, `sound_beep_for`, `event_when_program_starts`, `control_forever`. The SPIKE origin of each block is recorded in `data/mapping.yaml`. Control, operators, variables and lists use Blockly's built-in blocks and its Python generator wherever one exists (`controls_if`, `controls_repeat_ext`, `logic_compare`, `math_arithmetic`, `variables_set`...). SPIKE blocks with no Blockly equivalent are custom: `control_forever`, `control_wait`, `control_wait_until`, `control_stop`.
+Block types are named by Arduino domain: `motor_run`, `robot_move`, `sound_beep_for`, `event_when_program_starts`, `control_forever`. Control, operators, variables and lists use Blockly's built-in blocks and its Python generator wherever one exists (`controls_if`, `controls_repeat_ext`, `logic_compare`, `math_arithmetic`, `variables_set`...). The blocks with no Blockly equivalent are custom: `control_forever`, `control_wait`, `control_wait_until`, `control_stop`.
 
-### The three mapping outcomes
+### Bricks and blocks
 
-- New bricks: `motor` drives motors by port, one or a group, `robot` drives a two-wheeled robot as a whole with high-level commands, like a SPIKE motor pair. Both wrap the MCU through the Bridge, see their READMEs for the sketch contract. They exist because no brick drives motors today.
+- New bricks: `motor` drives motors by port, one or a group, `robot` drives a two-wheeled robot as a whole with high-level commands. Both wrap the MCU through the Bridge, see their READMEs for the sketch contract. They exist because no brick drives motors today.
 - Existing bricks with block support: `WaveGenerator` backs the Sound blocks, through a `play_note` method added for them, `Leds` backs the Power Button light.
-- Existing bricks without block support: everything else in the library (AI, cloud, storage, UI bricks). They are not in the palette. The mapping marks SPIKE blocks with no sensible Arduino counterpart in this PoC as not supported, with the reason.
+- Existing bricks without block support: everything else in the library (AI, cloud, storage, UI bricks). They are not in the palette.
 
 ### Declaring blocks
 
@@ -116,7 +112,7 @@ The YAML is plain data, so the Python tooling of the library never sees template
 
 ### Declaring the program
 
-The engine does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml`. It sits in the robot's, because the robot plays the SPIKE hub and owns the event decorators:
+The engine does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml`. It sits in the robot's, because the robot owns the event decorators:
 
 ```yaml
 program:
@@ -142,4 +138,4 @@ program:
 
 ### Hardware assumptions
 
-The motor and robot bricks talk to the MCU sketch over the Bridge. The sketch contracts (function names and arguments) are in their READMEs. No sketch is shipped here: it is out of scope and will be written by a third party against an interface still to be defined, so the contracts are stand-ins. Hub features that UNO Q does not have (5x5 LED matrix, hub gyro, hub speaker sounds) are either mapped to what exists, lossily and marked as such, or not supported.
+The motor and robot bricks talk to the MCU sketch over the Bridge. The sketch contracts (function names and arguments) are in their READMEs. No sketch is shipped here: it is out of scope and will be written by a third party against an interface still to be defined, so the contracts are stand-ins.

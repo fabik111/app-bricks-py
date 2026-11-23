@@ -1,12 +1,12 @@
 # Robot brick
 
-Drive a two-wheeled robot as a whole and run its program as events, like a SPIKE hub and its motor pair.
+Drive a two-wheeled robot as a whole and run its program as events.
 
 ## Overview
 
-The Robot brick moves the robot with high-level commands, move forward 30 cm, turn with a steering of 50, stop. The robot has two wheel motors, left and right, whose ports the brick tells the sketch; the sketch running on the MCU turns each command into the motion of the two wheels. A move blocks until the robot finishes, like the SPIKE movement blocks it is modelled on. Distances can be given in rotations, degrees, seconds, cm or inches.
+The Robot brick moves the robot with high-level commands, move forward 30 cm, turn with a steering of 50, stop. The robot has two wheel motors, left and right, whose ports the brick tells the sketch; the sketch running on the MCU turns each command into the motion of the two wheels. A move blocks until the robot finishes, so a program reads as a sequence of movements. Distances can be given in rotations, degrees, seconds, cm or inches.
 
-It also runs the program the SPIKE way: functions decorated from the robot instance are the event stacks, started by `App.run()` along with the bricks, so a program reads as a list of "when ... do ..." without threads in sight.
+It also runs the program as events: functions decorated from the robot instance are the event stacks, started by `App.run()` along with the bricks, so a program reads as a list of "when ... do ..." without threads in sight.
 
 It is the Python side of the `robot_*` blocks and of the event, timer and broadcast blocks of the Blockly editor in `blockly/`.
 

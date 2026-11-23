@@ -1,5 +1,5 @@
-# Blocks of the Wave Generator brick for the Arduino blocks editor, modelled on SPIKE "Sound".
-# Notes are MIDI numbers, 60 is middle C, as in SPIKE's piano field.
+# Blocks of the Wave Generator brick for the Arduino blocks editor.
+# Notes are MIDI numbers, 60 is middle C.
 instance: wave_generator = WaveGenerator()
 requires_start: true
 category: Sound

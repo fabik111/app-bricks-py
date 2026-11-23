@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Event blocks, modelled on SPIKE "Events". They have no previous connection and start a stack; `hat: cap` is
-// Blockly's rounded top for such blocks.
+// Event blocks. They have no previous connection and start a stack; `hat: cap` is Blockly's rounded top for
+// such blocks.
 
 export const COLOUR = '#FFBF00';
 

@@ -1,4 +1,4 @@
-# Blocks of the Distance Sensor brick for the Arduino blocks editor, modelled on SPIKE "Sensors" and "Events".
+# Blocks of the Distance Sensor brick for the Arduino blocks editor.
 # The event is the reporter's condition: the editor wraps it in the robot's `when` decorator.
 instance: distance_sensor = DistanceSensor()
 category: Sensors
