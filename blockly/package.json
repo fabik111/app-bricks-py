@@ -2,7 +2,7 @@
   "name": "arduino-blocks-poc",
   "private": true,
   "version": "0.0.0",
-  "description": "Blockly editor and Python generator for Arduino App Lab apps, SPIKE-inspired blocks",
+  "description": "Blockly editor and Python generator for Arduino App Lab apps, with blocks declared by the bricks",
   "license": "MPL-2.0",
   "type": "module",
   "scripts": {

@@ -62,7 +62,7 @@ export function installProgram(Blockly, python) {
     return scrub.call(this, block, code, thisOnly || EVENT_TYPES.has(block.type));
   };
 
-  // Variables start at 0 as in SPIKE, not at None, so a stack can read one before another sets it
+  // Variables start at 0, not at None, so a stack can read one before another sets it
   const init = gen.init;
   gen.init = function (workspace) {
     init.call(this, workspace);
@@ -215,7 +215,7 @@ export function generateProgram(Blockly, python, workspace) {
 
   const finish = gen.finish;
   gen.finish = function (looseCode) {
-    // Stacks without an event block never run, as in SPIKE, so looseCode is dropped
+    // Stacks without an event block never run, so looseCode is dropped
     for (const spec of gen.arduino.shell.imports) gen.arduino.useImport(spec);
     const definitions = Object.entries(this.definitions_);
     this.isInitialized = false;

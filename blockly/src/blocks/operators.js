@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The one SPIKE operator Blockly lacks. The others are Blockly's logic_*, math_* and text_* blocks.
+// The one operator the palette needs that Blockly lacks. The others are Blockly's logic_*, math_* and text_* blocks.
 
 export const COLOUR = '#59C059';
 

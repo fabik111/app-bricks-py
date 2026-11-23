@@ -1,9 +1,9 @@
-# Blocks of the Robot brick for the Arduino blocks editor, modelled on SPIKE "Movement" and "More Movement".
+# Blocks of the Robot brick for the Arduino blocks editor.
 instance: robot = Robot()
 category: Movement
 colour: "#FF4FA7"
 
-# How a program runs, for the editor's program shell. The robot plays the SPIKE hub: the event stacks are
+# How a program runs, for the editor's program shell. The robot owns the events: the event stacks are
 # functions decorated from its instance, which App.run() starts along with the bricks.
 program:
   imports: ["from arduino.app_utils import App"]

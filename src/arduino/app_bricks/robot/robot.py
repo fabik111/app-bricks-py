@@ -21,7 +21,7 @@ type Handler = Callable[[], None]
 # What a registration returns: the handler when given, else a decorator that takes it
 type Registration = Handler | Callable[[Handler], Handler]
 
-# Acceleration and deceleration in degrees per second squared, the SPIKE presets
+# Acceleration and deceleration presets in degrees per second squared
 ACCELERATIONS: dict[str, tuple[int, int]] = {"slow": (1000, 1000), "medium": (3000, 3000), "fast": (10000, 10000)}
 
 POLL_INTERVAL = 0.02
@@ -30,7 +30,7 @@ CM_PER_INCH = 2.54
 
 @brick
 class Robot:
-    """Drive a two-wheeled robot as a whole and run its program as events, like a SPIKE hub and its motor pair.
+    """Drive a two-wheeled robot as a whole and run its program as events.
 
     Movement: move, steer, start and stop, with high-level commands the sketch running on the MCU turns into
     the motion of the two wheel motors, whose ports the brick tells it. Events: functions decorated with
@@ -51,15 +51,15 @@ class Robot:
     - `robot_set_distance_per_rotation(cm)`: the distance one wheel rotation covers, for moves in cm
     - `robot_set_acceleration(acceleration, deceleration)`: in degrees per second squared
 
-    Moves block the caller until the robot finishes, as the SPIKE blocks do.
+    Moves block the caller until the robot finishes.
     """
 
     def __init__(self, pair: tuple[str, str] = ("A", "B"), speed: int = 50) -> None:
         """Create the brick.
 
         Args:
-            pair (tuple[str, str]): The ports of the left and right wheel motors, A and B like SPIKE.
-            speed (int): The speed in percent used by moves until `set_speed` changes it, 50 like SPIKE.
+            pair (tuple[str, str]): The ports of the left and right wheel motors, A and B by default.
+            speed (int): The speed in percent used by moves until `set_speed` changes it, 50 by default.
         """
         self._pair = (pair[0].upper(), pair[1].upper())
         self._speed = _clamp_percent(speed)
@@ -100,7 +100,7 @@ class Robot:
         return self.when(lambda: self.timer() > seconds, handler)
 
     def when(self, condition: Callable[[], bool], handler: Handler | None = None) -> Registration:
-        """Run the function each time the condition turns true, as SPIKE does, not again while it still runs."""
+        """Run the function each time the condition turns true, not again while it still runs."""
         return self._register(self._watchers, (_rising_edge(condition)), handler)
 
     def when_changed(self, reading: Callable[[], object], handler: Handler | None = None) -> Registration:

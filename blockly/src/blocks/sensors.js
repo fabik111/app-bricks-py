@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Sensor blocks with a counterpart in this proof of concept: the program timer. The SPIKE sensor blocks
-// (colour, distance, force, hub IMU and buttons) wait for the bricks that will read those devices.
+// The sensor blocks the editor owns: the program timer. The blocks of a sensor device are declared by the
+// brick that reads it, in its blocks.yaml.
 
 export const COLOUR = '#5CB1D6';
 

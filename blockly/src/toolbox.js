@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The editor palette, in SPIKE's category order. The editor-owned categories are defined here, the brick
+// The editor palette, in a fixed category order. The editor-owned categories are defined here, the brick
 // categories come from the blocks.yaml declarations; a declared category not in the order goes at the end.
 
 import {COLOUR as CONTROL} from './blocks/control.js';
