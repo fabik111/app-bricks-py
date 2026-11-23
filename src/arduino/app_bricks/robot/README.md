@@ -8,7 +8,7 @@ The Robot brick moves the robot with high-level commands, move forward 30 cm, tu
 
 It also runs the program as events: functions decorated from the robot instance are the event stacks, started by `App.run()` along with the bricks, so a program reads as a list of "when ... do ..." without threads in sight.
 
-It is the Python side of the `robot_*` blocks and of the event, timer and broadcast blocks of the Blockly editor in `blockly/`.
+It is the Python side of the `robot_*` blocks and of the event, timer and broadcast blocks of the blocks editor, declared in `blocks.yaml`.
 
 ## Features
 
@@ -83,4 +83,4 @@ The sketch has to provide these functions through the Bridge. Speeds are signed 
 | `robot_set_distance_per_rotation` | `cm` | nothing |
 | `robot_set_acceleration` | `acceleration, deceleration` in degrees per second squared | nothing |
 
-No sketch ships with this proof of concept. The sketch is out of scope, a third party will implement it against an interface still to be defined, so this contract is a stand-in, see the Motor brick README.
+No sketch ships with this brick. The sketch is out of scope, a third party will implement it against an interface still to be defined, so this contract is a stand-in, see the Motor brick README.
