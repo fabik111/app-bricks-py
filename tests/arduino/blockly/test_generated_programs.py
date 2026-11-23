@@ -7,6 +7,8 @@
 Each program is parsed, its imports are resolved, and every `instance.method(...)` call is checked against the
 brick class: the method exists and the arguments bind to its signature. Nothing of the program itself runs, as
 stacks loop forever by design.
+
+Temporary: this test reads the blockly/ folder and must be removed with it before merging.
 """
 
 import ast

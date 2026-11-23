@@ -1,5 +1,5 @@
 {
-  "name": "arduino-blocks-poc",
+  "name": "arduino-blocks-editor",
   "private": true,
   "version": "0.0.0",
   "description": "Blockly editor and Python generator for Arduino App Lab apps, with blocks declared by the bricks",

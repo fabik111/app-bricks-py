@@ -1,8 +1,10 @@
-# Blocks for Arduino App Lab, a proof of concept
+# Blocks for Arduino App Lab
+
+> **Temporary folder, remove before merging.** It is here only to test the blocks that the bricks declare. See "Remove before merging" at the end.
 
 Block programming for App Lab apps: a Blockly editor whose blocks are declared by the bricks, and a Python generator that turns a workspace into the `python/main.py` of an app written with Arduino Bricks.
 
-This folder stands for what the App Lab team will add to App Lab's own codebase: the editor and its engine. It is not part of the wheel and does not belong to the bricks library; it lives here during the proof of concept so it can be developed against the bricks. The bricks library contributes only data: a `blocks.yaml` next to the Python it describes (a brick, or `app_utils` for the board LED), which the editor discovers by scanning the library, sources today and the wheel file later, with no Python interpreter involved.
+This folder stands for what the App Lab team will add to App Lab's own codebase: the editor and its engine. It is not part of the wheel and does not belong to the bricks library; it is here only for testing, so the `blocks.yaml` declarations can be tried against a real editor. The bricks library contributes only data: a `blocks.yaml` next to the Python it describes (a brick, or `app_utils` for the board LED), which the editor discovers by scanning the library, sources today and the wheel file later, with no Python interpreter involved.
 
 ## What is here
 
@@ -79,7 +81,7 @@ Block types are named by Arduino domain: `motor_run`, `robot_move`, `sound_beep_
 
 ### Declaring blocks
 
-A brick opts into block programming by adding one file, `blocks.yaml`, next to its Python. Nothing else: no JavaScript, no registration, no generated manifest. The editor finds the file by scanning the installed library (and any third-party brick package) for `blocks.yaml`, and tags each with the Python module of its folder: `arduino/app_bricks/motor/blocks.yaml` gives `arduino.app_bricks.motor`, `arduino/app_utils/blocks.yaml` gives `arduino.app_utils`. The module is where the declared names are imported from in the generated program. Nothing runs on the library side and nothing is pre-generated: a newly installed brick is in the palette on the next scan. In the PoC, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
+A brick opts into block programming by adding one file, `blocks.yaml`, next to its Python. Nothing else: no JavaScript, no registration, no generated manifest. The editor finds the file by scanning the installed library (and any third-party brick package) for `blocks.yaml`, and tags each with the Python module of its folder: `arduino/app_bricks/motor/blocks.yaml` gives `arduino.app_bricks.motor`, `arduino/app_utils/blocks.yaml` gives `arduino.app_utils`. The module is where the declared names are imported from in the generated program. Nothing runs on the library side and nothing is pre-generated: a newly installed brick is in the palette on the next scan. Here, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
 
 The file declares the instance the generated program creates, or the names it imports, the palette category, and one entry per block: its shape, its label with the argument slots, the arguments, and the one line of Python it emits as a template. A block of the robot brick:
 
@@ -139,3 +141,13 @@ program:
 ### Hardware assumptions
 
 The motor and robot bricks talk to the MCU sketch over the Bridge. The sketch contracts (function names and arguments) are in their READMEs. No sketch is shipped here: it is out of scope and will be written by a third party against an interface still to be defined, so the contracts are stand-ins.
+
+## Remove before merging
+
+This folder must not be merged. Before the PR is merged, remove:
+
+- The `blockly/` folder.
+- `tests/arduino/blockly/`, the Python test that reads the fixtures of this folder.
+- The `blockly/node_modules/` entry in `.gitignore`.
+- The `^blockly/tests/fixtures/` entry of `LICENSE_HEADER_EXCLUDE` in `Taskfile.dist.yml`.
+- The link to this README in the root `README.md`. The sections "Declaring blocks" and "Declaring the program" describe the `blocks.yaml` format, which stays in the library, so move them to the library documentation first.

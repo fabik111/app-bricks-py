@@ -6,7 +6,7 @@ Control motors by port: run for rotations, degrees or seconds, start, stop, spee
 
 The Motor brick drives the motors connected to the MCU, chosen by port letter on every call: one port, `"A"`, or a group that runs together, `"A+B"`. A run blocks until the motors finish, so a program reads as a sequence of movements. The brick is a thin client: the sketch does the motor control and exposes a small set of Bridge functions, listed below.
 
-It is the Python side of the `motor_*` blocks of the Blockly editor in `blockly/`.
+It is the Python side of the `motor_*` blocks of the blocks editor, declared in `blocks.yaml`.
 
 ## Features
 
@@ -54,4 +54,4 @@ The sketch has to provide these functions through the Bridge. Ports are letters,
 | `motor_power` | `port` | `int`, percent |
 | `motor_set_acceleration` | `port, acceleration, deceleration` in degrees per second squared | nothing |
 
-No sketch ships with this proof of concept. The sketch is out of scope, a third party will implement it against an interface still to be defined, so this contract is a stand-in: when the real interface exists, only this brick and the Robot brick change, the blocks and the generated programs do not.
+No sketch ships with this brick. The sketch is out of scope, a third party will implement it against an interface still to be defined, so this contract is a stand-in: when the real interface exists, only this brick and the Robot brick change, the blocks and the generated programs do not.

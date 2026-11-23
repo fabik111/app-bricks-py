@@ -193,5 +193,5 @@ Taskfile.yml
 design/
 /sbom-delta/
 
-# Blockly PoC
+# Temporary Blockly editor, remove with the blockly/ folder before merging
 blockly/node_modules/
