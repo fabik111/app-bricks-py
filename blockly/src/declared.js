@@ -24,12 +24,16 @@
 //       args:                          each argument has a kind and an optional value, its default
 //         PORT: {kind: dropdown, options: [[label, value], [label, value, code]], value: B}
 //                                      a menu; code is emitted verbatim instead of "value", the first option is the default
+//         PORTS: {kind: dropdown, options: [...], multiple: true, value: [A, B]}
+//                                      a menu that selects several options; the value is a list, and the Python
+//                                      emitted is the value alone for one option and a list for several
 //         VALUE: {kind: number, value: 1}      a number socket; the value is the shadow block and the fallback, 0 by default
 //         WHEN: {kind: boolean, value: true}   a boolean socket; the value is the fallback, false by default
 //         TEXT: {kind: text, value: hello}     a text field
 //       python: "{{instance}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
 //       imports: [time]                optional, for this block only
 
+import {FIELD_TYPE as MULTIPLE_DROPDOWN, normalise} from './fields/multiple_dropdown.js';
 import {EVENT_TYPES} from './program.js';
 
 const ATOMIC_EXPRESSION = /^[\w.]+(\(.*\))?$/;
@@ -72,12 +76,22 @@ export function parseInstance(declaration) {
 export function argument(type, name, arg) {
   const where = `${type}: argument ${name}`;
   if (!arg || !ARGUMENT_KINDS.includes(arg.kind)) throw new Error(`${where} needs a kind, one of ${ARGUMENT_KINDS.join(', ')}`);
+  if (arg.multiple !== undefined && (arg.kind !== 'dropdown' || typeof arg.multiple !== 'boolean')) throw new Error(`${where} can set multiple, true or false, only on a dropdown`);
   if (arg.kind === 'dropdown') {
     if (!Array.isArray(arg.options) || !arg.options.length) throw new Error(`${where} needs options, a list of [label, value] or [label, value, code]`);
     const options = arg.options.map((option) => option.map(String));
+    const unknown = (value) => new Error(`${where} has the value ${value}, which is not one of its options`);
+    if (arg.multiple) {
+      // The value is the list of the options selected at first, kept in the order of the options
+      const wanted = arg.value === undefined ? [options[0][1]] : arg.value;
+      if (!Array.isArray(wanted)) throw new Error(`${where} selects several options, so its value must be a list of them`);
+      if (!wanted.length) throw new Error(`${where} must select at least one option`);
+      for (const value of wanted) if (!options.some((option) => option[1] === String(value))) throw unknown(value);
+      return {kind: 'dropdown', multiple: true, options, value: normalise(options, wanted)};
+    }
     const value = arg.value === undefined ? options[0][1] : String(arg.value);
-    if (!options.some((option) => option[1] === value)) throw new Error(`${where} has the value ${value}, which is not one of its options`);
-    return {kind: 'dropdown', options, value};
+    if (!options.some((option) => option[1] === value)) throw unknown(value);
+    return {kind: 'dropdown', multiple: false, options, value};
   }
   if (arg.kind === 'number') {
     const value = arg.value ?? 0;
@@ -109,7 +123,9 @@ function blockDefinition(type, spec, args, colour) {
 }
 
 function argDefinition(name, arg) {
-  if (arg.kind === 'dropdown') return {type: 'field_dropdown', name, options: arg.options.map(([label, value]) => [label, value])};
+  const options = arg.kind === 'dropdown' && arg.options.map(([label, value]) => [label, value]);
+  if (arg.kind === 'dropdown' && arg.multiple) return {type: MULTIPLE_DROPDOWN, name, options, value: arg.value};
+  if (arg.kind === 'dropdown') return {type: 'field_dropdown', name, options};
   if (arg.kind === 'number') return {type: 'input_value', name, check: 'Number'};
   if (arg.kind === 'boolean') return {type: 'input_value', name, check: 'Boolean'};
   return {type: 'field_input', name, text: arg.value};
@@ -130,9 +146,14 @@ function blockGenerator(spec, args, instance, declaration, Order) {
       const arg = args[name];
       if (!arg) throw new Error(`${block.type}: template uses {{${name}}} but args has no ${name}`);
       if (arg.kind === 'dropdown') {
+        const code = (value) => {
+          const option = arg.options.find(([, v]) => v === value);
+          return option && option[2] !== undefined ? option[2] : JSON.stringify(value);
+        };
         const value = block.getFieldValue(name);
-        const option = arg.options.find(([, v]) => v === value);
-        return option && option[2] !== undefined ? option[2] : JSON.stringify(value);
+        if (!arg.multiple) return code(value);
+        // One option is its value alone; several are a Python list, in the order of the options
+        return value.length === 1 ? code(value[0]) : `[${value.map(code).join(', ')}]`;
       }
       if (arg.kind === 'text') return JSON.stringify(block.getFieldValue(name));
       return generator.valueToCode(block, name, Order.NONE) || arg.fallback;
@@ -165,8 +186,8 @@ function toolboxEntry(type, args, order) {
   for (const name of order) {
     const arg = args[name];
     if (arg.kind === 'number') inputs[name] = {shadow: {type: 'math_number', fields: {NUM: arg.value}}};
-    // The first option is already Blockly's default, so only another one is set
-    if (arg.kind === 'dropdown' && arg.value !== arg.options[0][1]) fields[name] = arg.value;
+    // The first option is already Blockly's default, so only another one is set; a multiple dropdown gets its default from its field
+    if (arg.kind === 'dropdown' && !arg.multiple && arg.value !== arg.options[0][1]) fields[name] = arg.value;
   }
   return {kind: 'block', type, inputs, ...(Object.keys(fields).length ? {fields} : {})};
 }

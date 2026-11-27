@@ -45,7 +45,7 @@
                             "ELSE": {
                               "block": {
                                 "type": "motor_start",
-                                "fields": {"PORT": "A", "DIRECTION": "counterclockwise"},
+                                "fields": {"PORT": ["A"], "DIRECTION": "counterclockwise"},
                                 "next": {
                                   "block": {
                                     "type": "control_wait_until",
@@ -61,7 +61,7 @@
                                         }
                                       }
                                     },
-                                    "next": {"block": {"type": "motor_stop", "fields": {"PORT": "A"}}}
+                                    "next": {"block": {"type": "motor_stop", "fields": {"PORT": ["A"]}}}
                                   }
                                 }
                               }

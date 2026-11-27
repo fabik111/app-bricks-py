@@ -9,7 +9,7 @@
         "next": {
           "block": {
             "type": "motor_run",
-            "fields": {"PORT": "A", "DIRECTION": "clockwise", "UNIT": "rotations"},
+            "fields": {"PORT": ["A"], "DIRECTION": "clockwise", "UNIT": "rotations"},
             "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 1}}}}
           }
         }
@@ -29,7 +29,7 @@
         "next": {
           "block": {
             "type": "motor_stop",
-            "fields": {"PORT": "A"},
+            "fields": {"PORT": ["A"]},
             "next": {"block": {"type": "light_power_button", "fields": {"COLOR": "9"}}}
           }
         }
