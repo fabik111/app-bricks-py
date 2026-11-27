@@ -10,8 +10,9 @@ blocks:
     tooltip: Set the colour of the board LED. Only on/off per channel, so nearby colours look the same.
     args:
       COLOR:
+        kind: dropdown
         # The label, the value saved in the workspace, and the on/off RGB channels emitted
-        dropdown:
+        options:
           - [black (off), "0", "0, 0, 0"]
           - [magenta, "1", "1, 0, 1"]
           - [violet, "2", "1, 0, 1"]

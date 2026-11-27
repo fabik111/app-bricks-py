@@ -34,30 +34,30 @@ blocks:
     message: "move %DIRECTION for %VALUE %UNIT"
     tooltip: Move straight for an amount, then continue.
     args:
-      DIRECTION: {dropdown: *directions}
-      VALUE: {number: 10}
-      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
+      DIRECTION: {kind: dropdown, options: *directions}
+      VALUE: {kind: number, value: 10}
+      UNIT: {kind: dropdown, options: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
     python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
   robot_steer:
     kind: statement
     message: "move with steering %STEERING for %VALUE %UNIT"
     tooltip: Move with a steering from -100 (spin left) to 100 (spin right) for an amount, then continue.
     args:
-      STEERING: {number: 0}
-      VALUE: {number: 10}
-      UNIT: {dropdown: *units}
+      STEERING: {kind: number, value: 0}
+      VALUE: {kind: number, value: 10}
+      UNIT: {kind: dropdown, options: *units}
     python: "{{instance}}.steer({{STEERING}}, {{VALUE}}, {{UNIT}})"
   robot_start:
     kind: statement
     message: "start moving %DIRECTION"
     args:
-      DIRECTION: {dropdown: *directions}
+      DIRECTION: {kind: dropdown, options: *directions}
     python: "{{instance}}.start_moving({{DIRECTION}})"
   robot_start_steer:
     kind: statement
     message: "start moving with steering %STEERING"
     args:
-      STEERING: {number: 0}
+      STEERING: {kind: number, value: 0}
     python: "{{instance}}.start_steer({{STEERING}})"
   robot_stop:
     kind: statement
@@ -67,21 +67,21 @@ blocks:
     kind: statement
     message: "set movement motors to left %LEFT right %RIGHT"
     args:
-      LEFT: {dropdown: *ports}
-      RIGHT: {dropdown: *ports}
+      LEFT: {kind: dropdown, options: *ports}
+      RIGHT: {kind: dropdown, options: *ports}
     python: "{{instance}}.set_pair({{LEFT}}, {{RIGHT}})"
   robot_set_speed:
     kind: statement
     message: "set movement speed to %SPEED %%"
     args:
-      SPEED: {number: 50}
+      SPEED: {kind: number, value: 50}
     python: "{{instance}}.set_speed({{SPEED}})"
   robot_set_distance:
     kind: statement
     message: "set 1 motor rotation to %DISTANCE %UNIT moved"
     args:
-      DISTANCE: {number: 17.5}
-      UNIT: {dropdown: [[cm, cm], [in, inches]]}
+      DISTANCE: {kind: number, value: 17.5}
+      UNIT: {kind: dropdown, options: [[cm, cm], [in, inches]]}
     python: "{{instance}}.set_distance_per_rotation({{DISTANCE}}, {{UNIT}})"
 
   robot_start_at_speeds:
@@ -90,20 +90,20 @@ blocks:
     message: "start moving at %LEFT %RIGHT %% speed"
     tooltip: Start the left and right wheels at their own speeds.
     args:
-      LEFT: {number: 50}
-      RIGHT: {number: 50}
+      LEFT: {kind: number, value: 50}
+      RIGHT: {kind: number, value: 50}
     python: "{{instance}}.start_at_speeds({{LEFT}}, {{RIGHT}})"
   robot_set_stop_mode:
     kind: statement
     category: More Movement
     message: "set movement motors to %STOP at stop"
     args:
-      STOP: {dropdown: [[brake, brake], [hold position, hold], [coast, coast]]}
+      STOP: {kind: dropdown, options: [[brake, brake], [hold position, hold], [coast, coast]]}
     python: "{{instance}}.set_stop_mode({{STOP}})"
   robot_set_acceleration:
     kind: statement
     category: More Movement
     message: "set movement acceleration to %ACCELERATION"
     args:
-      ACCELERATION: {dropdown: [[slow, slow], [medium, medium], [fast, fast]]}
+      ACCELERATION: {kind: dropdown, options: [[slow, slow], [medium, medium], [fast, fast]]}
     python: "{{instance}}.set_acceleration({{ACCELERATION}})"

@@ -11,15 +11,15 @@ blocks:
     message: "play beep %NOTE for %DURATION seconds"
     tooltip: Play a note, given as a MIDI number (60 is middle C), for a time.
     args:
-      NOTE: {number: 60}
-      DURATION: {number: 0.2}
+      NOTE: {kind: number, value: 60}
+      DURATION: {kind: number, value: 0.2}
     python: "{{instance}}.play_note({{NOTE}}, {{DURATION}})"
   sound_beep:
     kind: statement
     message: "start playing beep %NOTE"
     tooltip: Play a note, given as a MIDI number (60 is middle C), until stopped.
     args:
-      NOTE: {number: 60}
+      NOTE: {kind: number, value: 60}
     python: "{{instance}}.play_note({{NOTE}})"
   sound_stop:
     kind: statement
@@ -29,13 +29,13 @@ blocks:
     kind: statement
     message: "set volume to %VOLUME %%"
     args:
-      VOLUME: {number: 100}
+      VOLUME: {kind: number, value: 100}
     python: "{{instance}}.volume = {{VOLUME}}"
   sound_change_volume:
     kind: statement
     message: "change volume by %VOLUME"
     args:
-      VOLUME: {number: -10}
+      VOLUME: {kind: number, value: -10}
     python: "{{instance}}.volume = max(0, min(100, {{instance}}.volume + {{VOLUME}}))"
   sound_volume:
     kind: expression

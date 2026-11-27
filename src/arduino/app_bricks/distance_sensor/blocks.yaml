@@ -16,24 +16,24 @@ blocks:
     message: "%PORT when %COMPARATOR %VALUE %UNIT"
     tooltip: Runs each time the measured distance crosses the value.
     args:
-      PORT: {dropdown: *ports}
-      COMPARATOR: {dropdown: *comparators}
-      VALUE: {number: 8}
-      UNIT: {dropdown: *units}
+      PORT: {kind: dropdown, options: *ports}
+      COMPARATOR: {kind: dropdown, options: *comparators}
+      VALUE: {kind: number, value: 8}
+      UNIT: {kind: dropdown, options: *units}
     python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
   distance_sensor_is:
     kind: boolean
     message: "%PORT is %COMPARATOR %VALUE %UNIT ?"
     args:
-      PORT: {dropdown: *ports}
-      COMPARATOR: {dropdown: *comparators}
-      VALUE: {number: 15}
-      UNIT: {dropdown: *units}
+      PORT: {kind: dropdown, options: *ports}
+      COMPARATOR: {kind: dropdown, options: *comparators}
+      VALUE: {kind: number, value: 15}
+      UNIT: {kind: dropdown, options: *units}
     python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
   distance_sensor_distance:
     kind: expression
     message: "%PORT distance in %UNIT"
     args:
-      PORT: {dropdown: *ports}
-      UNIT: {dropdown: *units}
+      PORT: {kind: dropdown, options: *ports}
+      UNIT: {kind: dropdown, options: *units}
     python: "{{instance}}.distance({{PORT}}, {{UNIT}})"

@@ -21,17 +21,19 @@
 //       category: More Motors          optional override
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
-//       args:
-//         PORT: {dropdown: [[label, value], [label, value, code]]}   code is emitted verbatim instead of "value"
-//         VALUE: {number: 1}           a number socket with that default (shadow block and fallback)
-//         WHEN: {boolean: true}        a boolean socket
-//         TEXT: {text: hello}          a text field
+//       args:                          each argument has a kind and an optional value, its default
+//         PORT: {kind: dropdown, options: [[label, value], [label, value, code]], value: B}
+//                                      a menu; code is emitted verbatim instead of "value", the first option is the default
+//         VALUE: {kind: number, value: 1}      a number socket; the value is the shadow block and the fallback, 0 by default
+//         WHEN: {kind: boolean, value: true}   a boolean socket; the value is the fallback, false by default
+//         TEXT: {kind: text, value: hello}     a text field
 //       python: "{{instance}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
 //       imports: [time]                optional, for this block only
 
 import {EVENT_TYPES} from './program.js';
 
 const ATOMIC_EXPRESSION = /^[\w.]+(\(.*\))?$/;
+const ARGUMENT_KINDS = ['dropdown', 'number', 'boolean', 'text'];
 
 /** Registers every declared block and returns the palette categories they fill, name -> {colour, entries}. */
 export function installDeclared(Blockly, python, declarations) {
@@ -42,16 +44,17 @@ export function installDeclared(Blockly, python, declarations) {
   for (const declaration of declarations) {
     const instance = parseInstance(declaration);
     for (const [type, spec] of Object.entries(declaration.blocks || {})) {
-      const {definition, order} = blockDefinition(type, spec, declaration.colour);
+      const args = Object.fromEntries(Object.entries(spec.args || {}).map(([name, arg]) => [name, argument(type, name, arg)]));
+      const {definition, order} = blockDefinition(type, spec, args, declaration.colour);
       Blockly.common.defineBlocksWithJsonArray([definition]);
-      const render = blockGenerator(spec, order, instance, declaration, Order);
+      const render = blockGenerator(spec, args, instance, declaration, Order);
       gen.forBlock[type] = spec.kind === 'event' ? eventGenerator(type, spec, render, instance) : render;
       if (spec.kind === 'event') EVENT_TYPES.add(type);
       if (declaration.requires_start) gen.arduino.requiresStart.add(type);
 
       const name = spec.category || declaration.category;
       if (!categories.has(name)) categories.set(name, {colour: declaration.colour, entries: []});
-      categories.get(name).entries.push(toolboxEntry(type, spec, order));
+      categories.get(name).entries.push(toolboxEntry(type, args, order));
     }
   }
   return categories;
@@ -65,9 +68,29 @@ export function parseInstance(declaration) {
   return {name, line: declaration.instance.trim(), importLine: `from ${declaration.module} import ${className}`};
 }
 
+/** One declared argument, checked: its kind, its default value, and for a dropdown its options as [label, value, code?] strings. */
+export function argument(type, name, arg) {
+  const where = `${type}: argument ${name}`;
+  if (!arg || !ARGUMENT_KINDS.includes(arg.kind)) throw new Error(`${where} needs a kind, one of ${ARGUMENT_KINDS.join(', ')}`);
+  if (arg.kind === 'dropdown') {
+    if (!Array.isArray(arg.options) || !arg.options.length) throw new Error(`${where} needs options, a list of [label, value] or [label, value, code]`);
+    const options = arg.options.map((option) => option.map(String));
+    const value = arg.value === undefined ? options[0][1] : String(arg.value);
+    if (!options.some((option) => option[1] === value)) throw new Error(`${where} has the value ${value}, which is not one of its options`);
+    return {kind: 'dropdown', options, value};
+  }
+  if (arg.kind === 'number') {
+    const value = arg.value ?? 0;
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${where} has the value ${value}, which is not a number`);
+    // The fallback is the Python emitted when nothing is plugged into the socket
+    return {kind: 'number', value, fallback: String(value)};
+  }
+  if (arg.kind === 'boolean') return {kind: 'boolean', value: Boolean(arg.value), fallback: arg.value ? 'True' : 'False'};
+  return {kind: 'text', value: String(arg.value ?? '')};
+}
+
 /** The Blockly JSON definition and the argument names in message order. */
-function blockDefinition(type, spec, colour) {
-  const args = spec.args || {};
+function blockDefinition(type, spec, args, colour) {
   const order = [];
   const message0 = spec.message.replace(/%(%|[A-Z_][A-Z0-9_]*)/g, (match, name) => {
     if (name === '%') return '%%';
@@ -75,7 +98,7 @@ function blockDefinition(type, spec, colour) {
     order.push(name);
     return `%${order.length}`;
   });
-  const definition = {type, message0, args0: order.map((name) => argDefinition(type, name, args[name])), colour};
+  const definition = {type, message0, args0: order.map((name) => argDefinition(name, args[name])), colour};
   if (spec.tooltip) definition.tooltip = spec.tooltip;
   if (spec.inline) definition.inputsInline = true;
   if (spec.kind === 'expression') definition.output = 'Number';
@@ -85,22 +108,14 @@ function blockDefinition(type, spec, colour) {
   return {definition, order};
 }
 
-function argDefinition(type, name, arg) {
-  if ('dropdown' in arg) return {type: 'field_dropdown', name, options: dropdownOptions(arg.dropdown).map(([label, value]) => [label, value])};
-  if ('number' in arg) return {type: 'input_value', name, check: 'Number'};
-  if ('boolean' in arg) return {type: 'input_value', name, check: 'Boolean'};
-  if ('text' in arg) return {type: 'field_input', name, text: String(arg.text)};
-  throw new Error(`${type}: argument ${name} must be a dropdown, number, boolean or text`);
+function argDefinition(name, arg) {
+  if (arg.kind === 'dropdown') return {type: 'field_dropdown', name, options: arg.options.map(([label, value]) => [label, value])};
+  if (arg.kind === 'number') return {type: 'input_value', name, check: 'Number'};
+  if (arg.kind === 'boolean') return {type: 'input_value', name, check: 'Boolean'};
+  return {type: 'field_input', name, text: arg.value};
 }
 
-/** Dropdown options as [label, value, code?] triples, from the list form or the {value: label} mapping form. */
-function dropdownOptions(dropdown) {
-  if (Array.isArray(dropdown)) return dropdown.map((option) => option.map(String));
-  return Object.entries(dropdown).map(([value, label]) => [String(label), String(value)]);
-}
-
-function blockGenerator(spec, order, instance, declaration, Order) {
-  const args = spec.args || {};
+function blockGenerator(spec, args, instance, declaration, Order) {
   const names = (declaration.names || []).map((name) => `from ${declaration.module} import ${name}`);
   const imports = [...names, ...(declaration.imports || []), ...(spec.imports || [])];
   return function (block, generator) {
@@ -114,14 +129,13 @@ function blockGenerator(spec, order, instance, declaration, Order) {
       }
       const arg = args[name];
       if (!arg) throw new Error(`${block.type}: template uses {{${name}}} but args has no ${name}`);
-      if ('dropdown' in arg) {
+      if (arg.kind === 'dropdown') {
         const value = block.getFieldValue(name);
-        const option = dropdownOptions(arg.dropdown).find(([, v]) => v === value);
+        const option = arg.options.find(([, v]) => v === value);
         return option && option[2] !== undefined ? option[2] : JSON.stringify(value);
       }
-      if ('number' in arg) return generator.valueToCode(block, name, Order.NONE) || String(arg.number);
-      if ('boolean' in arg) return generator.valueToCode(block, name, Order.NONE) || 'False';
-      return JSON.stringify(block.getFieldValue(name));
+      if (arg.kind === 'text') return JSON.stringify(block.getFieldValue(name));
+      return generator.valueToCode(block, name, Order.NONE) || arg.fallback;
     });
 
     if (spec.kind === 'expression' || spec.kind === 'boolean' || spec.kind === 'event') return [code, ATOMIC_EXPRESSION.test(code) ? Order.ATOMIC : Order.NONE];
@@ -144,12 +158,15 @@ function eventGenerator(type, spec, renderTemplate, instance) {
   };
 }
 
-/** The palette entry: the block with a math_number shadow on each number socket. */
-function toolboxEntry(type, spec, order) {
+/** The palette entry: the block with a math_number shadow on each number socket and each dropdown on its default. */
+function toolboxEntry(type, args, order) {
   const inputs = {};
+  const fields = {};
   for (const name of order) {
-    const arg = spec.args[name];
-    if ('number' in arg) inputs[name] = {shadow: {type: 'math_number', fields: {NUM: arg.number}}};
+    const arg = args[name];
+    if (arg.kind === 'number') inputs[name] = {shadow: {type: 'math_number', fields: {NUM: arg.value}}};
+    // The first option is already Blockly's default, so only another one is set
+    if (arg.kind === 'dropdown' && arg.value !== arg.options[0][1]) fields[name] = arg.value;
   }
-  return {kind: 'block', type, inputs};
+  return {kind: 'block', type, inputs, ...(Object.keys(fields).length ? {fields} : {})};
 }
