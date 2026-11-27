@@ -12,6 +12,7 @@ import * as Blockly from 'blockly';
 import * as En from 'blockly/msg/en';
 import * as python from 'blockly/python';
 
+import {argument} from '../src/declared.js';
 import {install} from '../src/index.js';
 import {loadDeclarations} from '../tools/declarations.mjs';
 
@@ -29,6 +30,26 @@ test('the library declares how a program runs', () => {
   assert.deepEqual(programs.map((d) => d.module), ['arduino.app_bricks.robot']);
   assert.equal(programs[0].program.run, 'App.run(user_loop={{loop}})');
   assert.equal(programs[0].program.events.program_starts, '@{{instance}}.when_program_starts');
+});
+
+test('an argument has a kind, a default value and, for a dropdown, options', () => {
+  assert.deepEqual(argument('b', 'N', {kind: 'number'}), {kind: 'number', value: 0, fallback: '0'});
+  assert.deepEqual(argument('b', 'N', {kind: 'number', value: 17.5}), {kind: 'number', value: 17.5, fallback: '17.5'});
+  assert.equal(argument('b', 'B', {kind: 'boolean'}).fallback, 'False');
+  assert.equal(argument('b', 'B', {kind: 'boolean', value: true}).fallback, 'True');
+  assert.equal(argument('b', 'T', {kind: 'text'}).value, '');
+  const options = [['red', 9, '1, 0, 0'], ['blue', 3]];
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options}).value, '9');
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options, value: 3}).value, '3');
+  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options}).options, [['red', '9', '1, 0, 0'], ['blue', '3']]);
+});
+
+test('a wrong argument is refused with the block and the argument in the message', () => {
+  assert.throws(() => argument('b', 'N', {number: 8}), /b: argument N needs a kind/);
+  assert.throws(() => argument('b', 'N', {kind: 'slider'}), /b: argument N needs a kind/);
+  assert.throws(() => argument('b', 'N', {kind: 'number', value: 'ten'}), /b: argument N has the value ten, which is not a number/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown'}), /b: argument D needs options/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options: [['red', 9]], value: 'red'}), /b: argument D has the value red, which is not one of its options/);
 });
 
 test('every custom block has a Python generator', () => {

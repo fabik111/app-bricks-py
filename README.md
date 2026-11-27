@@ -42,16 +42,16 @@ blocks:
     message: "move %DIRECTION for %VALUE %UNIT"
     tooltip: Move straight for an amount, then continue.
     args:
-      DIRECTION: {dropdown: [["forward ↑", forward], ["back ↓", back]]}
-      VALUE: {number: 10}
-      UNIT: {dropdown: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
+      DIRECTION: {kind: dropdown, options: [["forward ↑", forward], ["back ↓", back]]}
+      VALUE: {kind: number, value: 10}
+      UNIT: {kind: dropdown, options: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
     python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
 ```
 
 - `instance` is the line that creates the brick, with no constructor arguments; configuration is done by blocks. `names: [Leds]` imports names from the module instead, for blocks that call static helpers.
 - `kind`: a `statement` connects above and below, an `expression` returns a number, a `boolean` a condition, an `event` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`. Sensor events (`when closer than`, `when pressure changed`) are declared this way, see the distance sensor's `blocks.yaml`.
 - `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
-- Arguments: `dropdown` is a list of `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`); `number` and `boolean` are sockets, the number is the default shown in the palette and used when the socket is empty; `text` is a text field.
+- Arguments: each one has a `kind` and an optional `value`, its default. A `dropdown` is a menu: `options` lists the choices as `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`), and `value` is the value, not the label, of the choice selected at first, the first one when omitted. A menu selects one choice at a time, so a group is listed as a choice of its own, like `A+B`. A `number` and a `boolean` are sockets: `value` is used when the socket is empty, 0 and false when omitted, and the palette shows the number. A `text` is a text field that starts with `value`.
 - `python` is the template: `{{instance}}` is the instance name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.
 - A block may set its own `category` (a declared category named like an editor one, `Events`, adds its blocks to it) and `imports` (`[time]`, or a full import line). `requires_start` makes the editor avoid running the brick's blocks before `App.run()` has started it.
 - `anchors` is reserved for YAML anchors that keep repeated option lists short; a reader must ignore it.
