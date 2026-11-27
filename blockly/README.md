@@ -97,4 +97,4 @@ This folder must not be merged. Before the PR is merged, remove:
 - The `blockly/` folder.
 - `tests/arduino/blockly/`, the Python test that reads the fixtures of this folder.
 - The `blockly/node_modules/` entry in `.gitignore`.
-- The `^blockly/tests/fixtures/` entry of `LICENSE_HEADER_EXCLUDE` in `Taskfile.dist.yml`.
+- The `blockly/tests/fixtures/**` entry in `REUSE.toml`.
