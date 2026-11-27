@@ -38,7 +38,7 @@ colour: "#FF4FA7"
 requires_start: false            # true when the brick must be started by App.run() before any block runs (sound)
 blocks:
   robot_move:
-    kind: statement              # statement | reporter | boolean
+    kind: statement              # statement | expression | boolean | event
     message: "move %DIRECTION for %VALUE %UNIT"
     tooltip: Move straight for an amount, then continue.
     args:
@@ -49,7 +49,7 @@ blocks:
 ```
 
 - `instance` is the line that creates the brick, with no constructor arguments; configuration is done by blocks. `names: [Leds]` imports names from the module instead, for blocks that call static helpers.
-- `kind`: a `statement` connects above and below, a `reporter` returns a number, a `boolean` a condition, an `event` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`. Sensor events (`when closer than`, `when pressure changed`) are declared this way, see the distance sensor's `blocks.yaml`.
+- `kind`: a `statement` connects above and below, an `expression` returns a number, a `boolean` a condition, an `event` starts a stack: its `python` is the condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`. Sensor events (`when closer than`, `when pressure changed`) are declared this way, see the distance sensor's `blocks.yaml`.
 - `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
 - Arguments: `dropdown` is a list of `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`); `number` and `boolean` are sockets, the number is the default shown in the palette and used when the socket is empty; `text` is a text field.
 - `python` is the template: `{{instance}}` is the instance name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.

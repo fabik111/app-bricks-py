@@ -38,6 +38,6 @@ blocks:
       VOLUME: {number: -10}
     python: "{{instance}}.volume = max(0, min(100, {{instance}}.volume + {{VOLUME}}))"
   sound_volume:
-    kind: reporter
+    kind: expression
     message: volume
     python: "{{instance}}.volume"

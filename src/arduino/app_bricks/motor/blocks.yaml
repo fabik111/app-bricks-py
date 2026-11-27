@@ -52,14 +52,14 @@ blocks:
       PORT: {dropdown: *port_groups}
     python: "{{instance}}.stop_motor({{PORT}})"
   motor_position:
-    kind: reporter
+    kind: expression
     message: "%PORT position"
     tooltip: The absolute position of the motor in degrees, 0 to 359.
     args:
       PORT: {dropdown: *ports}
     python: "{{instance}}.position({{PORT}})"
   motor_speed:
-    kind: reporter
+    kind: expression
     message: "%PORT speed"
     tooltip: The current speed of the motor in percent.
     args:
@@ -75,7 +75,7 @@ blocks:
       VALUE: {number: 0}
     python: "{{instance}}.set_relative_position({{PORT}}, {{VALUE}})"
   motor_relative_position:
-    kind: reporter
+    kind: expression
     category: More Motors
     message: "%PORT relative position"
     args:
@@ -90,7 +90,7 @@ blocks:
       POWER: {number: 100}
     python: "{{instance}}.start_at_power({{PORT}}, {{POWER}})"
   motor_power:
-    kind: reporter
+    kind: expression
     category: More Motors
     message: "%PORT power"
     args:
