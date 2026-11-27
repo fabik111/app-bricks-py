@@ -1,7 +1,10 @@
 # Blocks of the Wave Generator brick for the Arduino blocks editor.
 # Notes are MIDI numbers, 60 is middle C.
-instance: wave_generator = WaveGenerator()
-requires_start: true
+version: 1
+instance:
+  name: wave_generator
+  class: WaveGenerator
+  requires_start: true
 category: Sound
 colour: "#CF63CF"
 
@@ -13,31 +16,31 @@ blocks:
     args:
       NOTE: {kind: number, value: 60}
       DURATION: {kind: number, value: 0.2}
-    python: "{{instance}}.play_note({{NOTE}}, {{DURATION}})"
+    python: "{{wave_generator}}.play_note({{NOTE}}, {{DURATION}})"
   sound_beep:
     kind: statement
     message: "start playing beep %NOTE"
     tooltip: Play a note, given as a MIDI number (60 is middle C), until stopped.
     args:
       NOTE: {kind: number, value: 60}
-    python: "{{instance}}.play_note({{NOTE}})"
+    python: "{{wave_generator}}.play_note({{NOTE}})"
   sound_stop:
     kind: statement
     message: stop all sounds
-    python: "{{instance}}.amplitude = 0.0"
+    python: "{{wave_generator}}.amplitude = 0.0"
   sound_set_volume:
     kind: statement
     message: "set volume to %VOLUME %%"
     args:
       VOLUME: {kind: number, value: 100}
-    python: "{{instance}}.volume = {{VOLUME}}"
+    python: "{{wave_generator}}.volume = {{VOLUME}}"
   sound_change_volume:
     kind: statement
     message: "change volume by %VOLUME"
     args:
       VOLUME: {kind: number, value: -10}
-    python: "{{instance}}.volume = max(0, min(100, {{instance}}.volume + {{VOLUME}}))"
+    python: "{{wave_generator}}.volume = max(0, min(100, {{wave_generator}}.volume + {{VOLUME}}))"
   sound_volume:
     kind: expression
     message: volume
-    python: "{{instance}}.volume"
+    python: "{{wave_generator}}.volume"

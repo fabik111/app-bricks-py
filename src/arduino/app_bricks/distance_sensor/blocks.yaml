@@ -1,6 +1,9 @@
 # Blocks of the Distance Sensor brick for the Arduino blocks editor.
 # The Python of the event is a condition: the editor wraps it in the robot's `when` decorator.
-instance: distance_sensor = DistanceSensor()
+version: 1
+instance:
+  name: distance_sensor
+  class: DistanceSensor
 category: Sensors
 colour: "#5CB1D6"
 
@@ -20,7 +23,7 @@ blocks:
       COMPARATOR: {kind: dropdown, options: *comparators}
       VALUE: {kind: number, value: 8}
       UNIT: {kind: dropdown, options: *units}
-    python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
+    python: "{{distance_sensor}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
   distance_sensor_is:
     kind: boolean
     message: "%PORT is %COMPARATOR %VALUE %UNIT ?"
@@ -29,11 +32,11 @@ blocks:
       COMPARATOR: {kind: dropdown, options: *comparators}
       VALUE: {kind: number, value: 15}
       UNIT: {kind: dropdown, options: *units}
-    python: "{{instance}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
+    python: "{{distance_sensor}}.distance({{PORT}}, {{UNIT}}) {{COMPARATOR}} {{VALUE}}"
   distance_sensor_distance:
     kind: expression
     message: "%PORT distance in %UNIT"
     args:
       PORT: {kind: dropdown, options: *ports}
       UNIT: {kind: dropdown, options: *units}
-    python: "{{instance}}.distance({{PORT}}, {{UNIT}})"
+    python: "{{distance_sensor}}.distance({{PORT}}, {{UNIT}})"
