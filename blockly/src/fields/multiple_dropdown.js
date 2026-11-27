@@ -4,7 +4,8 @@
 
 // A dropdown that selects several options, the field of a `multiple: true` argument. Blockly has no such
 // field, so this is a plugin: a field whose value is the list of the selected values, edited with a picker
-// that lays the options out in two columns around a body, with a MULTIPLE and an ALL button.
+// that lays the options out in two columns around a body, with a MULTIPLE and an ALL button. A required
+// field keeps at least one option selected; an optional one can be emptied.
 //
 // The selection logic is in pure functions, tested without a page. Options are [label, value] pairs.
 
@@ -16,10 +17,10 @@ export function normalise(options, selection) {
   return options.map(([, value]) => value).filter((value) => wanted.has(value));
 }
 
-/** The selection with one value added or removed. The selection keeps its last value. */
-export function toggle(options, selection, value) {
+/** The selection with one value added or removed. A required selection keeps its last value. */
+export function toggle(options, selection, value, required = true) {
   const next = normalise(options, selection.includes(value) ? selection.filter((v) => v !== value) : [...selection, value]);
-  return next.length ? next : selection;
+  return next.length || !required ? next : selection;
 }
 
 /** Every option selected. */
@@ -27,12 +28,10 @@ export function selectAll(options) {
   return options.map(([, value]) => value);
 }
 
-/** The text shown on the block: the labels of the selection. */
+/** The text shown on the block: the labels of the selection, or "none". */
 export function selectionText(options, selection) {
-  return options
-    .filter(([, value]) => selection.includes(value))
-    .map(([label]) => label)
-    .join(', ');
+  const labels = options.filter(([, value]) => selection.includes(value)).map(([label]) => label);
+  return labels.length ? labels.join(', ') : 'none';
 }
 
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
@@ -63,26 +62,29 @@ export function registerMultipleDropdown(Blockly) {
     SERIALIZABLE = true;
     CURSOR = 'pointer';
 
-    constructor(options, value, validator) {
+    constructor(options, value, required = true, validator) {
       super(Blockly.Field.SKIP_SETUP);
       this.options = options.map(([label, optionValue]) => [String(label), String(optionValue)]);
+      this.required = required;
       // The picker opens in multiple mode when several values are selected
       this.multipleMode = false;
       this.updatePicker = null;
-      this.setValue(value === undefined ? [this.options[0][1]] : value);
+      // Without a value a required field starts on the first option and an optional one starts empty
+      this.setValue(value === undefined ? (required ? [this.options[0][1]] : []) : value);
       if (validator) this.setValidator(validator);
     }
 
     static fromJson(config) {
-      return new this(config.options, config.value);
+      return new this(config.options, config.value, config.required !== false);
     }
 
     // The same list is returned when nothing changes, because Blockly compares the values by identity
     doClassValidation_(newValue) {
       if (newValue === null || newValue === undefined) return null;
-      const values = normalise(this.options, newValue);
-      // Unknown values are refused, and so is an empty selection
-      if (!values.length) return null;
+      const wanted = Array.isArray(newValue) ? newValue : [newValue];
+      const values = normalise(this.options, wanted);
+      // Unknown values are refused, and so is an empty selection when the field is required
+      if (!values.length && (wanted.length || this.required)) return null;
       return this.value_ && same(this.value_, values) ? this.value_ : values;
     }
 
@@ -167,7 +169,7 @@ export function registerMultipleDropdown(Blockly) {
         Blockly.DropDownDiv.hideIfOwner(this);
         return;
       }
-      this.setValue(toggle(this.options, this.value_, value));
+      this.setValue(toggle(this.options, this.value_, value, this.required));
     }
 
     pickAll() {
@@ -178,7 +180,7 @@ export function registerMultipleDropdown(Blockly) {
     // Leaving multiple mode keeps the first selected value
     setMultipleMode(on) {
       this.multipleMode = on;
-      if (!on) this.setValue([this.value_[0]]);
+      if (!on && this.value_.length > 1) this.setValue([this.value_[0]]);
       if (this.updatePicker) this.updatePicker();
     }
 
