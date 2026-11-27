@@ -37,6 +37,12 @@ path = "src/arduino/app_utils/image/assets/OpenSans-SemiBold.ttf"
 SPDX-FileCopyrightText = "2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Temporary, remove with the blockly/ folder before merging: generated programs, which take no license header
+[[annotations]]
+path = "blockly/tests/fixtures/**"
+SPDX-FileCopyrightText = "Copyright (C) Arduino s.r.l. and/or its affiliated companies"
+SPDX-License-Identifier = "MPL-2.0"
+
 [[annotations]]
 path = ".licenses/**"
 precedence = "override"
