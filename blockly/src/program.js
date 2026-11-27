@@ -29,7 +29,7 @@ export const DEFAULT_SHELL = {
   stop_from_thread: {python: 'os._exit(0)', imports: ['os']},
   starts_instances: false,
   events: null,
-  instance: null,
+  instances: null,
 };
 
 const FROM_IMPORT = /^from (\S+) import (.+)$/;
@@ -43,7 +43,7 @@ function createContext(eventCount) {
     eventCount,
     // true when the only event block is "when program starts" ending with forever: setup + loop() + run
     loopMode: false,
-    stacks: [], // {kind: 'start' | 'event' | 'receiver' | 'loop', name, code, message?}
+    stacks: [], // {kind: 'start' | 'event' | 'decorated' | 'receiver' | 'loop', name, code, message?}
     receivers: new Map(), // message -> [function names]
     usesBroadcast: false,
     fromImports: new Map(), // module -> Set of names, merged into one import line per module
@@ -92,16 +92,19 @@ export function installProgram(Blockly, python) {
     useStdlib(module) {
       this.ctx.stdlib.add(module);
     },
-    /** Renders a template of the program shell: {{instance}} is the shell's own instance, the rest are vars. */
+    /** An instance a template names: its import, and its instance line unless the class is used as it is. */
+    useObject(instance) {
+      if (!instance.static) return this.useInstance(instance.name, instance.importLine, instance.line);
+      this.useImport(instance.importLine);
+      return instance.className;
+    },
+    /** Renders a template of the program shell: an instance of its declaration by name, the rest are vars. */
     render(template, vars = {}) {
       const {python, imports = []} = typeof template === 'string' ? {python: template} : template;
       for (const spec of imports) this.useImport(spec);
       return python.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name) => {
-        if (name === 'instance') {
-          const {instance} = this.shell;
-          if (!instance) throw new Error('the program shell uses {{instance}} but its declaration has no instance');
-          return this.useInstance(instance.name, instance.importLine, instance.line);
-        }
+        const instance = this.shell.instances && this.shell.instances.get(name);
+        if (instance) return this.useObject(instance);
         if (!(name in vars)) throw new Error(`the program shell uses {{${name}}}, which is unknown here`);
         return vars[name];
       });
@@ -150,6 +153,11 @@ export function installProgram(Blockly, python) {
     /** A stack function, decorated when the shell gives a decorator. */
     define(decorator, name, fnBody) {
       return `${decorator ? `${decorator}\n` : ''}def ${name}():\n${this.indent(fnBody)}`;
+    },
+    /** Records a stack a brick registers by itself, with its own decorator: nothing else has to run it. */
+    decoratedStack(event, base, decorator) {
+      const name = this.stackName(base);
+      this.ctx.stacks.push({kind: 'decorated', name, code: this.define(decorator, name, this.functionBody(event))});
     },
     /**
      * Records a stack that runs when a condition turns true: a function with the shell's `condition` decorator,
@@ -202,8 +210,8 @@ export function installProgram(Blockly, python) {
 }
 
 /** Sets the program shell from the declaration that carries a `program` section, DEFAULT_SHELL without one. */
-export function setShell(python, declaration, instance) {
-  python.pythonGenerator.arduino.shell = {...DEFAULT_SHELL, ...(declaration?.program || {}), instance: instance || null};
+export function setShell(python, declaration, instances) {
+  python.pythonGenerator.arduino.shell = {...DEFAULT_SHELL, ...(declaration?.program || {}), instances: instances || null};
 }
 
 /** Generates the complete main.py of a workspace. */

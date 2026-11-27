@@ -22,7 +22,7 @@ const declarations = loadDeclarations();
 // A block that no brick declares, to test the arguments that are not required
 const optional = {
   module: 'test.optional',
-  names: ['say'],
+  instance: {name: 'say', class: 'say', static: true},
   category: 'Test',
   colour: '#888888',
   blocks: {
@@ -37,7 +37,7 @@ const optional = {
         NOTE: {kind: 'text', required: false},
         PAUSE: {kind: 'number', required: false, value: 2},
       },
-      python: 'say({{TEXT}}, ports={{PORTS}}, times={{TIMES}}, loud={{LOUD}}, note={{NOTE}}, pause={{PAUSE}})',
+      python: '{{say}}({{TEXT}}, ports={{PORTS}}, times={{TIMES}}, loud={{LOUD}}, note={{NOTE}}, pause={{PAUSE}})',
     },
   },
 };
@@ -52,7 +52,7 @@ test('the library declares how a program runs', () => {
   const programs = declarations.filter((d) => d.program);
   assert.deepEqual(programs.map((d) => d.module), ['arduino.app_bricks.robot']);
   assert.equal(programs[0].program.run, 'App.run(user_loop={{loop}})');
-  assert.equal(programs[0].program.events.program_starts, '@{{instance}}.when_program_starts');
+  assert.equal(programs[0].program.events.program_starts, '@{{robot}}.when_program_starts');
 });
 
 test('an argument has a kind, a default value and, for a dropdown, options', () => {

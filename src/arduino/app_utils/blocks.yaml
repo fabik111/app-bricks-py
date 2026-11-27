@@ -1,5 +1,9 @@
 # The board LED, backed by Leds: the on-board RGB LED of UNO Q, with each colour reduced to on/off channels.
-names: [Leds]
+version: 1
+instance:
+  name: leds
+  class: Leds
+  static: true        # the class is used as it is, nothing is created
 category: Light
 colour: "#A050F0"
 
@@ -24,4 +28,4 @@ blocks:
           - [orange, "8", "1, 1, 0"]
           - [red, "9", "1, 0, 0"]
           - [white, "10", "1, 1, 1"]
-    python: "Leds.set_led1_color({{COLOR}})"
+    python: "{{leds}}.set_led1_color({{COLOR}})"

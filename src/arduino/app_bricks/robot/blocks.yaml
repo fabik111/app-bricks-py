@@ -1,5 +1,8 @@
 # Blocks of the Robot brick for the Arduino blocks editor.
-instance: robot = Robot()
+version: 1
+instance:
+  name: robot
+  class: Robot
 category: Movement
 colour: "#FF4FA7"
 
@@ -10,18 +13,18 @@ program:
   run: "App.run(user_loop={{loop}})"        # {{loop}} is the function to call repeatedly
   run_idle: "App.run()"                      # nothing to call, the decorated events run
   stop: raise StopIteration                  # ends the app from inside the loop function
-  stop_from_thread: "{{instance}}.stop_program()"
+  stop_from_thread: "{{robot}}.stop_program()"
   starts_instances: true                     # instances are started by run, so blocks of requires_start bricks cannot run before it
   events:
-    program_starts: "@{{instance}}.when_program_starts"
-    timer: "@{{instance}}.when_timer_after({{VALUE}})"
-    condition: "@{{instance}}.when(lambda: {{CONDITION}})"
-    changed: "@{{instance}}.when_changed(lambda: {{VALUE}})"
-    event: "@{{instance}}.when_event({{MESSAGE}})"
-    broadcast: "{{instance}}.broadcast({{MESSAGE}})"
-    broadcast_wait: "{{instance}}.broadcast({{MESSAGE}}, wait=True)"
-    timer_value: "{{instance}}.timer()"
-    reset_timer: "{{instance}}.reset_timer()"
+    program_starts: "@{{robot}}.when_program_starts"
+    timer: "@{{robot}}.when_timer_after({{VALUE}})"
+    condition: "@{{robot}}.when(lambda: {{CONDITION}})"
+    changed: "@{{robot}}.when_changed(lambda: {{VALUE}})"
+    event: "@{{robot}}.when_event({{MESSAGE}})"
+    broadcast: "{{robot}}.broadcast({{MESSAGE}})"
+    broadcast_wait: "{{robot}}.broadcast({{MESSAGE}}, wait=True)"
+    timer_value: "{{robot}}.timer()"
+    reset_timer: "{{robot}}.reset_timer()"
 
 anchors:
   ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]
@@ -37,7 +40,7 @@ blocks:
       DIRECTION: {kind: dropdown, options: *directions}
       VALUE: {kind: number, value: 10}
       UNIT: {kind: dropdown, options: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
-    python: "{{instance}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+    python: "{{robot}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
   robot_steer:
     kind: statement
     message: "move with steering %STEERING for %VALUE %UNIT"
@@ -46,43 +49,43 @@ blocks:
       STEERING: {kind: number, value: 0}
       VALUE: {kind: number, value: 10}
       UNIT: {kind: dropdown, options: *units}
-    python: "{{instance}}.steer({{STEERING}}, {{VALUE}}, {{UNIT}})"
+    python: "{{robot}}.steer({{STEERING}}, {{VALUE}}, {{UNIT}})"
   robot_start:
     kind: statement
     message: "start moving %DIRECTION"
     args:
       DIRECTION: {kind: dropdown, options: *directions}
-    python: "{{instance}}.start_moving({{DIRECTION}})"
+    python: "{{robot}}.start_moving({{DIRECTION}})"
   robot_start_steer:
     kind: statement
     message: "start moving with steering %STEERING"
     args:
       STEERING: {kind: number, value: 0}
-    python: "{{instance}}.start_steer({{STEERING}})"
+    python: "{{robot}}.start_steer({{STEERING}})"
   robot_stop:
     kind: statement
     message: stop moving
-    python: "{{instance}}.stop_moving()"
+    python: "{{robot}}.stop_moving()"
   robot_set_pair:
     kind: statement
     message: "set movement motors to left %LEFT right %RIGHT"
     args:
       LEFT: {kind: dropdown, options: *ports}
       RIGHT: {kind: dropdown, options: *ports}
-    python: "{{instance}}.set_pair({{LEFT}}, {{RIGHT}})"
+    python: "{{robot}}.set_pair({{LEFT}}, {{RIGHT}})"
   robot_set_speed:
     kind: statement
     message: "set movement speed to %SPEED %%"
     args:
       SPEED: {kind: number, value: 50}
-    python: "{{instance}}.set_speed({{SPEED}})"
+    python: "{{robot}}.set_speed({{SPEED}})"
   robot_set_distance:
     kind: statement
     message: "set 1 motor rotation to %DISTANCE %UNIT moved"
     args:
       DISTANCE: {kind: number, value: 17.5}
       UNIT: {kind: dropdown, options: [[cm, cm], [in, inches]]}
-    python: "{{instance}}.set_distance_per_rotation({{DISTANCE}}, {{UNIT}})"
+    python: "{{robot}}.set_distance_per_rotation({{DISTANCE}}, {{UNIT}})"
 
   robot_start_at_speeds:
     kind: statement
@@ -92,18 +95,18 @@ blocks:
     args:
       LEFT: {kind: number, value: 50}
       RIGHT: {kind: number, value: 50}
-    python: "{{instance}}.start_at_speeds({{LEFT}}, {{RIGHT}})"
+    python: "{{robot}}.start_at_speeds({{LEFT}}, {{RIGHT}})"
   robot_set_stop_mode:
     kind: statement
     category: More Movement
     message: "set movement motors to %STOP at stop"
     args:
       STOP: {kind: dropdown, options: [[brake, brake], [hold position, hold], [coast, coast]]}
-    python: "{{instance}}.set_stop_mode({{STOP}})"
+    python: "{{robot}}.set_stop_mode({{STOP}})"
   robot_set_acceleration:
     kind: statement
     category: More Movement
     message: "set movement acceleration to %ACCELERATION"
     args:
       ACCELERATION: {kind: dropdown, options: [[slow, slow], [medium, medium], [fast, fast]]}
-    python: "{{instance}}.set_acceleration({{ACCELERATION}})"
+    python: "{{robot}}.set_acceleration({{ACCELERATION}})"

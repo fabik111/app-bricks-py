@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://arduino.cc/app-bricks/blocks.schema.json",
+  "title": "blocks.yaml: the blocks a brick declares for the App Lab blocks editor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "category",
+    "blocks"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "instance"
+      ],
+      "not": {
+        "required": [
+          "instances"
+        ]
+      }
+    },
+    {
+      "required": [
+        "instances"
+      ],
+      "not": {
+        "required": [
+          "instance"
+        ]
+      }
+    }
+  ],
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "Version of this format. New optional keys do not change it."
+    },
+    "instance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "class"
+      ],
+      "description": "The instance the blocks act on, for a file with one class. Use instances for several.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]*$",
+          "description": "The name of the instance in the templates, as {{name}}, and in the generated program."
+        },
+        "class": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "The class, imported from the module of the folder the file sits in."
+        },
+        "static": {
+          "type": "boolean",
+          "description": "True: nothing is created and the class is used as it is."
+        },
+        "requires_start": {
+          "type": "boolean",
+          "description": "True: App.run() must have started the instance before a block uses it."
+        }
+      }
+    },
+    "instances": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z_][a-z0-9_]*$"
+      },
+      "minProperties": 1,
+      "description": "The instances the blocks act on, by name, for a file with several classes. A template names one as {{key}}.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "class"
+        ],
+        "properties": {
+          "class": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The class, imported from the module of the folder the file sits in."
+          },
+          "static": {
+            "type": "boolean",
+            "description": "True: nothing is created and the class is used as it is."
+          },
+          "requires_start": {
+            "type": "boolean",
+            "description": "True: App.run() must have started the instance before a block uses it."
+          }
+        }
+      }
+    },
+    "category": {
+      "type": "string",
+      "description": "The palette category of the blocks."
+    },
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "A hint only: the palette belongs to the editor."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Module names or import lines every block needs."
+    },
+    "program": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a program runs. At most one file of the library declares it.",
+      "properties": {
+        "imports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "run": {
+          "type": "string"
+        },
+        "run_idle": {
+          "type": "string"
+        },
+        "stop": {
+          "type": "string"
+        },
+        "stop_from_thread": {
+          "type": "string"
+        },
+        "starts_instances": {
+          "type": "boolean"
+        },
+        "events": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "anchors": {
+      "description": "Reserved for YAML anchors, ignored by readers."
+    },
+    "blocks": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z_][a-z0-9_]*$"
+      },
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/block"
+      }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "message"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "statement",
+            "expression",
+            "boolean",
+            "event"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "The label: %NAME marks an argument, %% a percent sign."
+        },
+        "tooltip": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "description": "Overrides the category of the file."
+        },
+        "inline": {
+          "type": "boolean"
+        },
+        "args": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "python": {
+          "type": "string",
+          "description": "One line of Python. For an event without a decorator: the condition that starts the stack."
+        },
+        "decorator": {
+          "type": "string",
+          "description": "Event only: the decorator of the brick that registers the stack, without the @."
+        },
+        "trigger": {
+          "enum": [
+            "changed"
+          ],
+          "description": "Event with python only: run the stack when the value changes."
+        },
+        "output": {
+          "enum": [
+            "number",
+            "text",
+            "any"
+          ],
+          "description": "Expression only: what it returns. Default number."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "event"
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "required": [
+                  "decorator"
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "python"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "trigger"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "python"
+                ],
+                "not": {
+                  "required": [
+                    "decorator"
+                  ]
+                }
+              }
+            ]
+          },
+          "else": {
+            "required": [
+              "python"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "decorator"
+                  ]
+                },
+                {
+                  "required": [
+                    "trigger"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "expression"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "output"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "argument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "dropdown",
+            "number",
+            "boolean",
+            "string",
+            "text"
+          ],
+          "description": "dropdown: a menu. number, string, boolean: sockets. text: a text field on the block."
+        },
+        "value": {
+          "description": "What the argument starts with. For a required socket, also what is emitted when the socket is empty."
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 3,
+            "description": "[label, value], or [label, value, python] when the Python to emit is not the quoted value."
+          },
+          "minItems": 1,
+          "description": "The choices of a dropdown."
+        },
+        "multiple": {
+          "type": "boolean",
+          "description": "Dropdown only: true selects several choices; the value is then a list."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "True by default. False leaves the argument out of the call when it is empty; the template must then pass it by keyword."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "dropdown"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "options"
+            ],
+            "if": {
+              "properties": {
+                "multiple": {
+                  "const": true
+                }
+              },
+              "required": [
+                "multiple"
+              ]
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "required": {
+                  "const": true
+                }
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "options"
+                  ]
+                },
+                {
+                  "required": [
+                    "multiple"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "number"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "boolean"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "string",
+                  "text"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

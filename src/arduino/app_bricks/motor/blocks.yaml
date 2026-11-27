@@ -1,6 +1,9 @@
 # Blocks of the Motor brick for the Arduino blocks editor.
 # Commands take one port or several that run together; readings take one port.
-instance: motor = Motor()
+version: 1
+instance:
+  name: motor
+  class: Motor
 category: Motors
 colour: "#0090F5"
 
@@ -18,7 +21,7 @@ blocks:
       DIRECTION: {kind: dropdown, options: *directions}
       VALUE: {kind: number, value: 1}
       UNIT: {kind: dropdown, options: [[rotations, rotations], [degrees, degrees], [seconds, seconds]]}
-    python: "{{instance}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+    python: "{{motor}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
   motor_go_to_position:
     kind: statement
     message: "%PORT go %DIRECTION to position %POSITION"
@@ -27,7 +30,7 @@ blocks:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       DIRECTION: {kind: dropdown, options: [[shortest path, shortest], ["clockwise ↻", clockwise], ["counterclockwise ↺", counterclockwise]]}
       POSITION: {kind: number, value: 0}
-    python: "{{instance}}.go_to_position({{PORT}}, {{POSITION}}, {{DIRECTION}})"
+    python: "{{motor}}.go_to_position({{PORT}}, {{POSITION}}, {{DIRECTION}})"
   motor_start:
     kind: statement
     message: "%PORT start motor %DIRECTION"
@@ -35,7 +38,7 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       DIRECTION: {kind: dropdown, options: *directions}
-    python: "{{instance}}.start_motor({{PORT}}, {{DIRECTION}})"
+    python: "{{motor}}.start_motor({{PORT}}, {{DIRECTION}})"
   motor_set_speed:
     kind: statement
     message: "%PORT set speed to %SPEED %%"
@@ -43,27 +46,27 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       SPEED: {kind: number, value: 75}
-    python: "{{instance}}.set_speed({{PORT}}, {{SPEED}})"
+    python: "{{motor}}.set_speed({{PORT}}, {{SPEED}})"
   motor_stop:
     kind: statement
     message: "%PORT stop motor"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
-    python: "{{instance}}.stop_motor({{PORT}})"
+    python: "{{motor}}.stop_motor({{PORT}})"
   motor_position:
     kind: expression
     message: "%PORT position"
     tooltip: The absolute position of the motor in degrees, 0 to 359.
     args:
       PORT: {kind: dropdown, options: *ports}
-    python: "{{instance}}.position({{PORT}})"
+    python: "{{motor}}.position({{PORT}})"
   motor_speed:
     kind: expression
     message: "%PORT speed"
     tooltip: The current speed of the motor in percent.
     args:
       PORT: {kind: dropdown, options: *ports}
-    python: "{{instance}}.speed({{PORT}})"
+    python: "{{motor}}.speed({{PORT}})"
 
   motor_set_relative_position:
     kind: statement
@@ -72,14 +75,14 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       VALUE: {kind: number, value: 0}
-    python: "{{instance}}.set_relative_position({{PORT}}, {{VALUE}})"
+    python: "{{motor}}.set_relative_position({{PORT}}, {{VALUE}})"
   motor_relative_position:
     kind: expression
     category: More Motors
     message: "%PORT relative position"
     args:
       PORT: {kind: dropdown, options: *ports}
-    python: "{{instance}}.relative_position({{PORT}})"
+    python: "{{motor}}.relative_position({{PORT}})"
   motor_start_at_power:
     kind: statement
     category: More Motors
@@ -87,14 +90,14 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       POWER: {kind: number, value: 100}
-    python: "{{instance}}.start_at_power({{PORT}}, {{POWER}})"
+    python: "{{motor}}.start_at_power({{PORT}}, {{POWER}})"
   motor_power:
     kind: expression
     category: More Motors
     message: "%PORT power"
     args:
       PORT: {kind: dropdown, options: *ports}
-    python: "{{instance}}.power({{PORT}})"
+    python: "{{motor}}.power({{PORT}})"
   motor_set_stop_mode:
     kind: statement
     category: More Motors
@@ -102,7 +105,7 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       STOP: {kind: dropdown, options: [[brake, brake], [hold position, hold], [coast, coast]]}
-    python: "{{instance}}.set_stop_mode({{PORT}}, {{STOP}})"
+    python: "{{motor}}.set_stop_mode({{PORT}}, {{STOP}})"
   motor_go_to_relative_position:
     kind: statement
     category: More Motors
@@ -111,7 +114,7 @@ blocks:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       POSITION: {kind: number, value: 0}
       SPEED: {kind: number, value: 100}
-    python: "{{instance}}.go_to_relative_position({{PORT}}, {{POSITION}}, {{SPEED}})"
+    python: "{{motor}}.go_to_relative_position({{PORT}}, {{POSITION}}, {{SPEED}})"
   motor_set_acceleration:
     kind: statement
     category: More Motors
@@ -119,4 +122,4 @@ blocks:
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
       ACCELERATION: {kind: dropdown, options: [[slow, slow], [medium, medium], [fast, fast]]}
-    python: "{{instance}}.set_acceleration({{PORT}}, {{ACCELERATION}})"
+    python: "{{motor}}.set_acceleration({{PORT}}, {{ACCELERATION}})"

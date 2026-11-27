@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -263,6 +263,7 @@ dev = [
     { name = "fastapi-socketio" },
     { name = "google-cloud-speech" },
     { name = "influxdb-client" },
+    { name = "jsonschema" },
     { name = "langchain-anthropic" },
     { name = "langchain-core" },
     { name = "langchain-google-genai" },
@@ -356,6 +357,7 @@ requires-dist = [
     { name = "fastapi-socketio", marker = "extra == 'web-ui'" },
     { name = "google-cloud-speech", marker = "extra == 'cloud-asr'", specifier = ">=2.27.0" },
     { name = "influxdb-client", marker = "extra == 'dbstorage-influx'", specifier = ">=1.48.0" },
+    { name = "jsonschema", marker = "extra == 'dev'" },
     { name = "langchain-anthropic", marker = "extra == 'cloud-llm'", specifier = ">=1.7.13" },
     { name = "langchain-core", marker = "extra == 'cloud-llm'", specifier = ">=1.8.5" },
     { name = "langchain-google-genai", marker = "extra == 'cloud-llm'", specifier = ">=4.5.3" },
