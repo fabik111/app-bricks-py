@@ -12,6 +12,7 @@ import * as eventsBlocks from './blocks/events.js';
 import * as operatorsBlocks from './blocks/operators.js';
 import * as sensorsBlocks from './blocks/sensors.js';
 import {installDeclared, parseInstance} from './declared.js';
+import {registerMultipleDropdown} from './fields/multiple_dropdown.js';
 import * as events from './generators/events.js';
 import * as control from './generators/control.js';
 import * as operators from './generators/operators.js';
@@ -28,6 +29,7 @@ const generators = [events, control, sensors, operators];
  * process. Returns the palette and the types of every custom block.
  */
 export function install(Blockly, python, declarations = []) {
+  registerMultipleDropdown(Blockly);
   Blockly.common.defineBlocksWithJsonArray(blockDefinitions);
   installProgram(Blockly, python);
   for (const module of generators) module.install(python.pythonGenerator, python.Order, Blockly);

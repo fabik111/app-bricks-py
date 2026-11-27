@@ -12,6 +12,7 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 |---|---|
 | `src/blocks/`, `src/generators/` | The blocks that need logic beyond a template and their Python generators: events, control, timer, operators. |
 | `src/declared.js` | Turns the `blocks.yaml` declarations found in the library into block definitions, generators and palette entries. |
+| `src/fields/multiple_dropdown.js` | A Blockly field plugin for the dropdowns declared with `multiple: true`: its value is a list, and its picker lays the options out in two columns with a MULTIPLE and an ALL button. |
 | `src/program.js` | Assembles the generated code into a complete `main.py`. |
 | `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in a fixed order. |
 | `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. |
@@ -67,7 +68,7 @@ The rules:
 - A stack function declares `global` for the variables it assigns, so every stack shares the program's variables.
 - A `when program starts` stack is a function. When it is the only event block in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab program. The setup runs before `App.run()` starts the bricks, so when it contains a sound block (the WaveGenerator would not be running yet) the program takes the event shape below instead.
 - In every other case, each event stack is a function decorated from the robot instance, which owns the events: `@robot.when_program_starts`, `@robot.when_timer_after(5)`, `@robot.when(lambda: count > 10)`, `@robot.when_event("stop")`, with `robot.broadcast("stop")`, `robot.timer()` and `robot.stop_program()` as the matching statements. `App.run()` starts the bricks and the robot runs the events. `forever` is `while True:`. The decorators are declared by the robot brick (see "Declaring the program" in the root README); without them the engine falls back to plain threads with edge-detection loops and a `RECEIVERS` table.
-- Indentation is four spaces. Enum arguments are string literals that match the block's menu text in lower case, so `motor.run("A", "clockwise", 1, "rotations")` reads like the block.
+- Indentation is four spaces. Enum arguments are string literals that match the block's menu text in lower case, so `motor.run("A", "clockwise", 1, "rotations")` reads like the block. Several ports are a list, `motor.run(["A", "B"], ...)`.
 
 ### Block naming
 

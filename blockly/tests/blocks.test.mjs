@@ -13,6 +13,7 @@ import * as En from 'blockly/msg/en';
 import * as python from 'blockly/python';
 
 import {argument} from '../src/declared.js';
+import {normalise, selectAll, selectionText, toggle} from '../src/fields/multiple_dropdown.js';
 import {install} from '../src/index.js';
 import {loadDeclarations} from '../tools/declarations.mjs';
 
@@ -42,6 +43,54 @@ test('an argument has a kind, a default value and, for a dropdown, options', () 
   assert.equal(argument('b', 'D', {kind: 'dropdown', options}).value, '9');
   assert.equal(argument('b', 'D', {kind: 'dropdown', options, value: 3}).value, '3');
   assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options}).options, [['red', '9', '1, 0, 0'], ['blue', '3']]);
+});
+
+test('a multiple dropdown has a list of options as its value', () => {
+  const options = [['red', 9], ['green', 6], ['blue', 3]];
+  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true}).value, ['9']);
+  // The value follows the order of the options, not the order it was written in
+  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: [3, 9]}).value, ['9', '3']);
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options, multiple: false}).value, '9');
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: 3}), /b: argument D selects several options, so its value must be a list/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: []}), /b: argument D must select at least one option/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: [9, 7]}), /b: argument D has the value 7, which is not one of its options/);
+  assert.throws(() => argument('b', 'N', {kind: 'number', multiple: true}), /b: argument N can set multiple, true or false, only on a dropdown/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: 'yes'}), /b: argument D can set multiple/);
+});
+
+test('a selection of several options keeps their order and never becomes empty', () => {
+  const options = [['a', 'A'], ['b', 'B'], ['c', 'C']];
+  assert.deepEqual(normalise(options, ['C', 'A', 'C']), ['A', 'C']);
+  assert.deepEqual(normalise(options, 'B'), ['B']);
+  assert.deepEqual(normalise(options, ['Z']), []);
+  assert.deepEqual(toggle(options, ['B'], 'A'), ['A', 'B']);
+  assert.deepEqual(toggle(options, ['A', 'B'], 'A'), ['B']);
+  assert.deepEqual(toggle(options, ['B'], 'B'), ['B']);
+  assert.deepEqual(selectAll(options), ['A', 'B', 'C']);
+  assert.equal(selectionText(options, ['A', 'C']), 'a, c');
+});
+
+test('the field of a multiple dropdown holds a list and saves it in the workspace', () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    const block = workspace.newBlock('motor_run');
+    const field = block.getField('PORT');
+    assert.deepEqual(field.getValue(), ['A']);
+    field.setValue(['C', 'A']);
+    assert.deepEqual(field.getValue(), ['A', 'C']);
+    assert.equal(field.getText(), 'A, C');
+    // A value with no valid option is refused and the selection stays
+    field.setValue([]);
+    field.setValue(['Z']);
+    assert.deepEqual(field.getValue(), ['A', 'C']);
+    // The same selection keeps the same list, so Blockly sees no change
+    const before = field.getValue();
+    field.setValue(['A', 'C']);
+    assert.equal(field.getValue(), before);
+    assert.deepEqual(Blockly.serialization.blocks.save(block).fields.PORT, ['A', 'C']);
+  } finally {
+    workspace.dispose();
+  }
 });
 
 test('a wrong argument is refused with the block and the argument in the message', () => {

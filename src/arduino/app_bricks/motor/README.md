@@ -4,7 +4,7 @@ Control motors by port: run for rotations, degrees or seconds, start, stop, spee
 
 ## Overview
 
-The Motor brick drives the motors connected to the MCU, chosen by port letter on every call: one port, `"A"`, or a group that runs together, `"A+B"`. A run blocks until the motors finish, so a program reads as a sequence of movements. The brick is a thin client: the sketch does the motor control and exposes a small set of Bridge functions, listed below.
+The Motor brick drives the motors connected to the MCU, chosen by port name on every call, a letter or a number: one port, `"A"`, or a list of ports that run together, `["A", "B"]`. A run blocks until the motors finish, so a program reads as a sequence of movements. The brick is a thin client: the sketch does the motor control and exposes a small set of Bridge functions, listed below.
 
 It is the Python side of the `motor_*` blocks of the blocks editor, declared in `blocks.yaml`.
 
@@ -15,7 +15,7 @@ It is the Python side of the `motor_*` blocks of the blocks editor, declared in 
 - Start and stop, with brake, hold or coast
 - Speed and acceleration presets per port
 - Read position, relative position, speed and power, one port at a time
-- Drive several motors together with a port group like `"A+B"`
+- Drive several motors together with a list of ports like `["A", "B"]`
 
 ## Usage
 
@@ -36,7 +36,7 @@ App.run(user_loop=loop)
 
 ## Sketch contract
 
-The sketch has to provide these functions through the Bridge. Ports are letters, speeds and powers are signed percentages, degrees are signed. The run functions return at once and `motor_is_running` tells when the run is over.
+The sketch has to provide these functions through the Bridge. Ports are names sent as text, a letter or a number; speeds and powers are signed percentages, degrees are signed. The run functions return at once and `motor_is_running` tells when the run is over.
 
 | Function | Arguments | Returns |
 |---|---|---|

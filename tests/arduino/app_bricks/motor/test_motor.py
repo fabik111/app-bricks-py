@@ -30,12 +30,15 @@ def bridge(monkeypatch):
     return fake
 
 
-def test_parse_ports_accepts_single_and_combined_selections():
+def test_parse_ports_accepts_one_port_or_a_list_of_ports():
     assert parse_ports("A") == ["A"]
-    assert parse_ports("a+b") == ["A", "B"]
-    assert parse_ports("AB") == ["A", "B"]
-    with pytest.raises(ValueError):
-        parse_ports("+")
+    assert parse_ports(["a", "B"]) == ["A", "B"]
+    assert parse_ports(["A", "a"]) == ["A"]
+    assert parse_ports(1) == ["1"]
+    assert parse_ports([1, 2]) == ["1", "2"]
+    for wrong in ("A+B", "", []):
+        with pytest.raises(ValueError):
+            parse_ports(wrong)
 
 
 def test_run_rotations_uses_default_speed_and_waits(bridge):
@@ -51,7 +54,7 @@ def test_run_counterclockwise_degrees_is_negative(bridge):
 
 
 def test_run_several_ports_starts_all_then_waits_for_all(bridge):
-    Motor().run("A+B", "counterclockwise", 1.5, "seconds")
+    Motor().run(["A", "B"], "counterclockwise", 1.5, "seconds")
     assert bridge.calls[:2] == [("motor_run_time", "A", 1500, -75), ("motor_run_time", "B", 1500, -75)]
     assert bridge.calls[2:] == [("motor_is_running", "A"), ("motor_is_running", "B")]
 
@@ -88,7 +91,7 @@ def test_start_and_stop_use_speed_and_stop_mode(bridge):
     motor.set_stop_mode("A", "coast")
     motor.start_motor("A", "counterclockwise")
     motor.start_at_power("A", 250)
-    motor.stop_motor("A+B")
+    motor.stop_motor(["A", "B"])
     assert bridge.calls == [
         ("motor_start", "A", -75),
         ("motor_start_power", "A", 100),
@@ -112,4 +115,4 @@ def test_readings_return_ints(bridge):
 
 def test_readings_need_a_single_port(bridge):
     with pytest.raises(ValueError):
-        Motor().position("A+B")
+        Motor().position(["A", "B"])
