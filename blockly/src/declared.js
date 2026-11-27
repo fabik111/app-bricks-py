@@ -16,7 +16,7 @@
 //   colour: "#0090F5"
 //   blocks:
 //     motor_run:                       the Blockly block type
-//       kind: statement                statement | reporter | boolean | event, whose python is the condition that runs the stack
+//       kind: statement                statement | expression | boolean | event, whose python is the condition that runs the stack
 //       trigger: changed               for an event: run the stack when the python value changes instead
 //       category: More Motors          optional override
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
@@ -78,7 +78,7 @@ function blockDefinition(type, spec, colour) {
   const definition = {type, message0, args0: order.map((name) => argDefinition(type, name, args[name])), colour};
   if (spec.tooltip) definition.tooltip = spec.tooltip;
   if (spec.inline) definition.inputsInline = true;
-  if (spec.kind === 'reporter') definition.output = 'Number';
+  if (spec.kind === 'expression') definition.output = 'Number';
   else if (spec.kind === 'boolean') definition.output = 'Boolean';
   else if (spec.kind === 'event') Object.assign(definition, {nextStatement: null, hat: 'cap'});
   else Object.assign(definition, {previousStatement: null, nextStatement: null});
@@ -124,7 +124,7 @@ function blockGenerator(spec, order, instance, declaration, Order) {
       return JSON.stringify(block.getFieldValue(name));
     });
 
-    if (spec.kind === 'reporter' || spec.kind === 'boolean' || spec.kind === 'event') return [code, ATOMIC_EXPRESSION.test(code) ? Order.ATOMIC : Order.NONE];
+    if (spec.kind === 'expression' || spec.kind === 'boolean' || spec.kind === 'event') return [code, ATOMIC_EXPRESSION.test(code) ? Order.ATOMIC : Order.NONE];
     return `${code}\n`;
   };
 }
