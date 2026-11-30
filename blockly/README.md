@@ -82,7 +82,7 @@ Block types are named by Arduino domain: `motor_run`, `robot_move`, `sound_beep_
 
 ### Declaring blocks
 
-The `blocks.yaml` format, with the `program` section that declares how a Bricks app runs, is described in the root [README](../README.md#declaring-blocks). Here, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
+The `blocks.yaml` format is described in [docs/BLOCKS.md](../docs/BLOCKS.md). The `program` section, which declares how a Bricks app runs, is reserved for the library and is described in the schema, `src/arduino/app_utils/blocks.schema.json`. Here, `tools/declarations.mjs` does the scan over the library sources and `serve.mjs` serves the result at `/api/blocks`.
 
 The blocks that need logic beyond a template (the program shell, events, control flow, the timer, variables) are code in `src/`, not declarations, because they are not brick-specific. Without a `program` section the shell is plain Python: no imports, `while True: loop()`, `raise SystemExit`, and stacks as threads. The setup and `loop()` split, the control flow and the variables are generic Python and stay in the engine.
 

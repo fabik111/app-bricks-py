@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Blocks declared in data, a blocks.yaml next to the Python it describes (see README "Declaring blocks").
+// Blocks declared in data, a blocks.yaml next to the Python it describes (see docs/BLOCKS.md).
 // Each declaration becomes Blockly block definitions, template-driven Python generators and palette
 // entries, with no code per brick.
 //
@@ -28,7 +28,7 @@
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
 //       args:                          each argument has a kind and an optional value, its default
-//                                      required: false leaves an empty argument out of the call, see README
+//                                      required: false leaves an empty argument out of the call, see docs/BLOCKS.md
 //         PORT: {kind: dropdown, options: [[label, value], [label, value, code]], value: B}
 //                                      a menu; code is emitted verbatim instead of "value", the first option is the default
 //         PORTS: {kind: dropdown, options: [...], multiple: true, value: [A, B]}
