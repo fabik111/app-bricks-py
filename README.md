@@ -16,82 +16,12 @@ src/arduino/app_bricks/brick_name/
 ├── brick_config.yaml          # Required: Brick metadata
 ├── brick_compose.yaml         # Optional: Docker services
 ├── README.md                  # Required: Documentation
-├── blocks.yaml                # Optional: blocks for the App Lab blocks editor
+├── blocks.yaml                # Optional: Blocks for the blocks editor, see docs/BLOCKS.md
 ├── [implementation_files.py]  # Brick logic
 └── [assets]                   # Static resources
 ```
 
-A brick that wants to be programmable with blocks declares them in `blocks.yaml`, plain data the blocks editor discovers in the installed library: the shape and label of each block and the one line of Python it stands for. The format is described under [Declaring blocks](#declaring-blocks).
-
 Brick usage examples live in the [app-bricks-examples](https://github.com/arduino/app-bricks-examples) repository, under the `bricks/` folder.
-
-## Declaring blocks
-
-A brick opts into block programming by adding one file, `blocks.yaml`, next to its Python. Nothing else: no JavaScript, no registration, no generated manifest. The blocks editor finds the file by scanning the installed library (and any third-party brick package) for `blocks.yaml`, and tags each with the Python module of its folder: `arduino/app_bricks/motor/blocks.yaml` gives `arduino.app_bricks.motor`, `arduino/app_utils/blocks.yaml` gives `arduino.app_utils`. The module is where the declared names are imported from in the generated program. Nothing runs on the library side and nothing is pre-generated: a newly installed brick is in the palette on the next scan.
-
-The file declares the instance its blocks act on, the palette category, and one entry per block: its shape, its label with the argument slots, the arguments, and the one line of Python it emits as a template. A block of the robot brick:
-
-```yaml
-version: 1                       # the version of the format
-instance:                        # robot = Robot()
-  name: robot                    # the name in the templates and in the generated program
-  class: Robot                   # imported from the module the file sits in
-category: Movement
-colour: "#FF4FA7"
-blocks:
-  robot_move:
-    kind: statement              # statement | expression | boolean | event
-    message: "move %DIRECTION for %VALUE %UNIT"
-    tooltip: Move straight for an amount, then continue.
-    args:
-      DIRECTION: {kind: dropdown, options: [["forward ↑", forward], ["back ↓", back]]}
-      VALUE: {kind: number, value: 10}
-      UNIT: {kind: dropdown, options: [[rotations, rotations], [degrees, degrees], [seconds, seconds], [cm, cm], [in, inches]]}
-    python: "{{robot}}.move({{DIRECTION}}, {{VALUE}}, {{UNIT}})"
-```
-
-- `version` is the version of the format, `1` today. Keys added to the format later are optional and do not change it.
-- `instance` is the instance the blocks act on: its `name`, which the templates use as `{{name}}` and the generated program as the variable, and its `class`, imported from the module of the file. It is created with no constructor arguments, `robot = Robot()`; configuration is done by blocks. A name must be unique in the library.
-- `instances` replaces `instance` in a file with several classes of its module: the same entries by name, `distance: {class: ModulinoDistance}`. The templates name them the same way, `{{distance}}`, so a file that gains a second class changes only its declaration. A file declares `instance` or `instances`, not both.
-- An instance can have `static: true`: nothing is created and the class is used as it is, for blocks that call static helpers, see the `blocks.yaml` of `app_utils`. With `requires_start: true` the editor avoids running its blocks before `App.run()` has started it (sound).
-- `kind`: a `statement` connects above and below, an `expression` returns a number, or what `output` says (`text`, `any`), a `boolean` a condition, an `event` starts a stack.
-- An `event` is declared in one of two ways. With `decorator`, the template of a decorator of the brick, without the `@`: the stack becomes a function the brick registers and runs, `@robot.button(1).when("pressed")`. This is the way for a brick that has event decorators. Without it, the `python` of the event is a condition, and the stack runs each time it turns true, through the robot's `when` decorator; with `trigger: changed` the `python` is a reading and the stack runs each time it changes value, through `when_changed`, see the distance sensor's `blocks.yaml`.
-- `message` is the label; `%NAME` marks an argument, `%%` a literal percent sign.
-- Arguments: each one has a `kind` and an optional `value`, its default. A `dropdown` is a menu: `options` lists the choices as `[label, value]`, or `[label, value, code]` when the Python to emit is not the quoted value (the LED colours emit `1, 0, 0`), and `value` is the value, not the label, of the choice selected at first, the first one when omitted. With `multiple: true` the menu selects several choices: `value` is then a list and the block saves a list. The Python emitted is the value alone when one choice is selected, `"A"`, and a list when several are, `["A", "B"]`, so the method of the brick takes both. The list follows the order of the options, not the order of the clicks, so an ordered choice such as a left and a right port needs one dropdown per position. A `number`, a `string` and a `boolean` are sockets: `value` is used when the socket is empty, 0, an empty text and false when omitted, and the palette shows the number or the text. A `text` is a text field on the block itself, which starts with `value`.
-- `required`, true by default, says whether an argument is always in the call. A required argument always has a value: a multiple dropdown keeps at least one choice selected, an empty socket uses its `value`, and a blank text is emitted as `""`. With `required: false`, an argument that is empty is left out of the call, so the default of the Python method applies; empty means no choice selected, nothing in the socket, or no text. The template must then pass that argument by keyword, after the positional ones, as in `"{{robot}}.say({{TEXT}}, times={{TIMES}})"`: to leave it out, the editor removes the text `times={{TIMES}}` with one of the commas next to it, and nothing else. An argument that is not required and has no `value` starts empty; with a `value` it starts with that default, which the user can remove, for a number by deleting the block in its socket. A dropdown that selects one choice always has a value, so it cannot set `required: false`.
-- `python` is the template: `{{robot}}` is the instance, by its name, `{{ARG}}` the quoted dropdown value, the code plugged into the socket, or the field text. Keep it to one line by giving the brick a method with the block's shape: `WaveGenerator.play_note(note, seconds)` exists so the beep blocks are one call instead of four lines of frequency, amplitude and sleep repeated at every use, and the logic stays in tested Python.
-- A block may set its own `category` (a declared category named like an editor one, `Events`, adds its blocks to it) and `imports` (`[time]`, or a full import line).
-- `anchors` is reserved for YAML anchors that keep repeated option lists short; a reader must ignore it.
-
-The format is defined by a JSON Schema shipped with the library, `arduino/app_utils/blocks.schema.json`, so the editor and the authors of third-party bricks validate against the version they have installed. `tests/arduino/test_blocks_declarations.py` validates every `blocks.yaml` of the library against it, and checks what a schema cannot: that the label and the template of a block name its own arguments or the instances of its file, that an argument that is not required is passed by keyword, and that a block type and an instance name are declared once.
-
-The YAML is plain data, so the Python tooling of the library never sees templates. The blocks that are not brick-specific, such as control flow, operators and variables, belong to the editor and are not declared here.
-
-### Declaring the program
-
-The editor does not know how a Bricks app runs either. That is declared once, in the library, in a `program` section of a `blocks.yaml`. It sits in the robot's, because the robot owns the event decorators:
-
-```yaml
-program:
-  imports: ["from arduino.app_utils import App"]
-  run: "App.run(user_loop={{loop}})"        # the entry point, {{loop}} is the function it calls repeatedly
-  run_idle: "App.run()"                      # the entry point when the events do the work
-  stop: raise StopIteration                  # ends the app from inside the loop function
-  stop_from_thread: "{{robot}}.stop_program()"   # ends the app from an event
-  starts_instances: true                     # the entry point starts the instances, so requires_start blocks cannot run before it
-  events:                                    # the decorators and statements of the event stacks
-    program_starts: "@{{robot}}.when_program_starts"
-    timer: "@{{robot}}.when_timer_after({{VALUE}})"
-    condition: "@{{robot}}.when(lambda: {{CONDITION}})"
-    changed: "@{{robot}}.when_changed(lambda: {{VALUE}})"
-    event: "@{{robot}}.when_event({{MESSAGE}})"
-    broadcast: "{{robot}}.broadcast({{MESSAGE}})"
-    broadcast_wait: "{{robot}}.broadcast({{MESSAGE}}, wait=True)"
-    timer_value: "{{robot}}.timer()"
-    reset_timer: "{{robot}}.reset_timer()"
-```
-
-`{{robot}}` is the instance of the declaring file, imported and created when a template uses it. Only one `blocks.yaml` in the library may have a `program` section.
 
 ## Configuration variables
 
