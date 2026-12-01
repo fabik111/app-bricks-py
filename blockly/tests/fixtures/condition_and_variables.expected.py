@@ -5,31 +5,31 @@ from arduino.app_bricks.motor import Motor
 from arduino.app_bricks.robot import Robot
 from arduino.app_utils import App, Leds
 
-robot = Robot()
 motor = Motor()
+robot = Robot()
 count = 0
 
 
-@robot.when_program_starts
-def when_program_starts():
+@App.on_start
+def when_app_starts():
     global count
     count = 0
-    robot.reset_timer()
+    App.reset_timer()
     while True:
         if 170 <= motor.position("A") <= 190:
             count += 1
             Leds.set_led1_color(0, 1, 0)
         else:
             motor.start_motor("A", "counterclockwise")
-            while not robot.timer() > 2:
+            while not App.timer() > 2:
                 time.sleep(0.01)
             motor.stop_motor("A")
 
 
-@robot.when(lambda: count > 10)
+@App.on_condition(lambda: count > 10)
 def when_condition():
     robot.stop_moving()
-    robot.stop_program()  # stop the app
+    App.stop()  # stop the app
 
 
 App.run()

@@ -3,7 +3,7 @@
     "languageVersion": 0,
     "blocks": [
       {
-        "type": "event_when_program_starts",
+        "type": "when_app_starts",
         "x": 20,
         "y": 20,
         "next": {
@@ -39,7 +39,7 @@
                                         "type": "logic_compare",
                                         "fields": {"OP": "GT"},
                                         "inputs": {
-                                          "A": {"block": {"type": "sensor_timer"}},
+                                          "A": {"block": {"type": "app_timer"}},
                                           "B": {"shadow": {"type": "math_number", "fields": {"NUM": 10}}}
                                         }
                                       }

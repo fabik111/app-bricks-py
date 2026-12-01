@@ -5,8 +5,8 @@ from arduino.app_utils import App
 robot = Robot()
 
 
-@robot.when_program_starts
-def when_program_starts():
+@App.on_start
+def when_app_starts():
     robot.set_pair("C", "D")
     robot.set_distance_per_rotation(17.5, "cm")
     robot.move("forward", 30, "cm")

@@ -11,16 +11,16 @@ distance_sensor = DistanceSensor()
 wave_generator = WaveGenerator()
 
 
-@robot.when_program_starts
-def when_program_starts():
+@App.on_start
+def when_app_starts():
     robot.start_moving("forward")
     while not (distance_sensor.distance("A", "cm") > 50):
         time.sleep(0.01)
     Leds.set_led1_color(0, 1, 0)
 
 
-@robot.when(lambda: distance_sensor.distance("A", "cm") < 10)
-def when_distance_sensor():
+@App.on_condition(lambda: distance_sensor.distance("A", "cm") < 10)
+def when_condition():
     robot.stop_moving()
     wave_generator.play_note(72, 0.3)
 

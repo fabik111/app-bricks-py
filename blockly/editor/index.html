@@ -127,7 +127,7 @@ SPDX-License-Identifier: MPL-2.0
   const {toolbox} = install(Blockly, python, declarations);
 
   const STORAGE_KEY = 'arduino-blocks.workspace';
-  const EMPTY = {blocks: {languageVersion: 0, blocks: [{type: 'event_when_program_starts', x: 40, y: 40}]}};
+  const EMPTY = {blocks: {languageVersion: 0, blocks: [{type: 'when_app_starts', x: 40, y: 40}]}};
 
   const $ = (id) => document.getElementById(id);
   const codeEl = $('code');

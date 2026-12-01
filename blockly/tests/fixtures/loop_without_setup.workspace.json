@@ -1,0 +1,26 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "when_app_starts",
+        "x": 20,
+        "y": 20,
+        "next": {
+          "block": {
+            "type": "control_forever",
+            "inputs": {
+              "DO": {
+                "block": {
+                  "type": "robot_move",
+                  "fields": {"DIRECTION": "forward", "UNIT": "rotations"},
+                  "inputs": {"VALUE": {"shadow": {"type": "math_number", "fields": {"NUM": 3}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

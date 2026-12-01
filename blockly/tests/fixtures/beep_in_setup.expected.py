@@ -3,12 +3,12 @@ from arduino.app_bricks.robot import Robot
 from arduino.app_bricks.wave_generator import WaveGenerator
 from arduino.app_utils import App
 
-robot = Robot()
 wave_generator = WaveGenerator()
+robot = Robot()
 
 
-@robot.when_program_starts
-def when_program_starts():
+@App.on_start
+def when_app_starts():
     wave_generator.play_note(60, 0.5)
     while True:
         robot.move("forward", 1, "rotations")

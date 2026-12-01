@@ -70,19 +70,21 @@ def test_program_fits_the_bricks(program, monkeypatch):
     assert "App" in names, "the program must import App"
 
     classes = {name: obj for name, obj in names.items() if inspect.isclass(obj)}
+    # App is an object of the framework, not a class: its methods are checked as they are
+    objects = {name: obj for name, obj in names.items() if not inspect.isclass(obj) and not inspect.ismodule(obj)}
     instances = brick_instances(tree, names)
-    owners = {**classes, **instances}
+    owners = {**classes, **objects, **instances}
+
+    def name_of(owner):
+        return owner.__name__ if inspect.isclass(owner) else type(owner).__name__
 
     for owner, attribute in attribute_accesses(tree, owners):
-        assert hasattr(owners[owner], attribute), f"{owners[owner].__name__} has no attribute '{attribute}'"
+        assert hasattr(owners[owner], attribute), f"{name_of(owners[owner])} has no attribute '{attribute}'"
 
     for owner, method, positional, keywords in method_calls(tree, owners):
-        cls = owners[owner]
-        if owner in classes and method == "run":
-            continue  # App.run is the framework entry point, not a brick method
-        attribute = getattr(cls, method)
+        attribute = getattr(owners[owner], method)
         if isinstance(attribute, property):
-            assert positional == 0, f"{cls.__name__}.{method} is a property, not a method"
+            assert positional == 0, f"{name_of(owners[owner])}.{method} is a property, not a method"
             continue
         signature = inspect.signature(attribute)
         bound_args = [object()] * (positional + (1 if owner in instances and "self" in signature.parameters else 0))

@@ -12,15 +12,16 @@ import * as Blockly from 'blockly';
 import * as En from 'blockly/msg/en';
 import * as python from 'blockly/python';
 
-import {argument, parseInstances} from '../src/declared.js';
+import {argument, installDeclared, parseInstances} from '../src/declared.js';
 import {generateProgram, install} from '../src/index.js';
+import {loadDeclarations} from '../tools/declarations.mjs';
+import {colourOf, DEFAULT_COLOUR} from '../src/toolbox.js';
 
 const DECLARATION = {
   module: 'acme.rover',
   version: 1,
   instances: {rover: {class: 'Rover'}, lamp: {class: 'Lamp', static: true}},
   category: 'Rover',
-  colour: '#3D8FD6',
   blocks: {
     rover_motor_set: {
       kind: 'statement',
@@ -32,7 +33,7 @@ const DECLARATION = {
       kind: 'event',
       message: 'when button %BUTTON is %EVENT',
       args: {BUTTON: {kind: 'dropdown', options: [['1', '1', '1'], ['2', '2', '2']]}, EVENT: {kind: 'dropdown', options: [['pressed', 'pressed'], ['released', 'released']]}},
-      decorator: '{{rover}}.button({{BUTTON}}).when({{EVENT}})',
+      python: '@{{rover}}.button({{BUTTON}}).when({{EVENT}})',
     },
     rover_when_closer: {
       kind: 'event',
@@ -43,7 +44,7 @@ const DECLARATION = {
         VALUE: {kind: 'number', value: 20},
         DEBOUNCE: {kind: 'number', required: false},
       },
-      decorator: '{{rover}}.distance_sensor({{PORT}}).{{COMPARATOR}}({{VALUE}}, debounce={{DEBOUNCE}})',
+      python: '@{{rover}}.distance_sensor({{PORT}}).{{COMPARATOR}}({{VALUE}}, debounce={{DEBOUNCE}})',
     },
     rover_weather: {
       kind: 'expression',
@@ -62,7 +63,17 @@ const DECLARATION = {
 };
 
 Blockly.setLocale(En);
-const {toolbox} = install(Blockly, python, [DECLARATION]);
+// The framework of the library says how an app runs. A second framework file, of another package, is ignored
+const [framework] = loadDeclarations();
+const OTHER_FRAMEWORK = {
+  module: 'acme.framework',
+  version: 1,
+  instances: {other: {class: 'Other', static: true}},
+  category: 'Other',
+  app: {run: '{{other}}.go({{loop}})', run_idle: '{{other}}.go()', stop: 'raise SystemExit', stop_from_event: '{{other}}.end()', start_event: 'other_when_starts'},
+  blocks: {other_when_starts: {kind: 'event', message: 'when other starts', python: '@{{other}}.on_start'}},
+};
+const {toolbox, blockTypes} = install(Blockly, python, [framework, DECLARATION, OTHER_FRAMEWORK]);
 
 function generate(blocks) {
   const workspace = new Blockly.Workspace();
@@ -74,18 +85,28 @@ function generate(blocks) {
   }
 }
 
-test('instance declares one instance by its name, instances several by name', () => {
-  const one = parseInstances({module: 'acme.rover', instance: {name: 'rover', class: 'Rover'}});
-  const several = parseInstances({module: 'acme.rover', instances: {rover: {class: 'Rover'}, lamp: {class: 'Lamp', static: true}}});
-  assert.deepEqual(one.get('rover'), several.get('rover'));
-  assert.equal(one.get('rover').line, 'rover = Rover()');
-  assert.deepEqual([...several.keys()], ['rover', 'lamp']);
-  assert.throws(() => parseInstances({module: 'acme.rover', instance: {name: 'rover', class: 'Rover'}, instances: {lamp: {class: 'Lamp'}}}), /instance or instances, not both/);
-  assert.throws(() => parseInstances({module: 'acme.rover', instance: {class: 'Rover'}}), /must have a name and a class/);
+test('an instance is declared by its name, which is the variable of the program', () => {
+  const instances = parseInstances({module: 'acme.rover', instances: {rover: {class: 'Rover'}, lamp: {class: 'Lamp', static: true}}});
+  assert.deepEqual([...instances.keys()], ['rover', 'lamp']);
+  assert.equal(instances.get('rover').line, 'rover = Rover()');
+  assert.equal(instances.get('lamp').static, true);
+  assert.throws(() => parseInstances({module: 'acme.rover', instances: {rover: {}}}), /the instance rover must have a class/);
+});
+
+test('the palette gives a block its colour: the one of a known category, the default for any other', () => {
+  const workspace = new Blockly.Workspace();
+  try {
+    assert.equal(colourOf('Motors'), '#0090F5');
+    assert.equal(colourOf('Rover'), DEFAULT_COLOUR);
+    assert.equal(workspace.newBlock('rover_weather').getColour().toLowerCase(), DEFAULT_COLOUR.toLowerCase());
+    assert.equal(toolbox.contents.find((category) => category.name === 'Rover').colour, DEFAULT_COLOUR);
+  } finally {
+    workspace.dispose();
+  }
 });
 
 test('a block creates only the instance its template names', () => {
-  const code = generate([{type: 'event_when_program_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1', '3']}}}}]);
+  const code = generate([{type: 'when_app_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1', '3']}}}}]);
   assert.match(code, /^from acme\.rover import Rover$/m);
   assert.match(code, /^rover = Rover\(\)$/m);
   assert.match(code, /^ {4}rover\.motor\(\[1, 3\]\)\.set\(80\)$/m);
@@ -93,7 +114,7 @@ test('a block creates only the instance its template names', () => {
 });
 
 test('a static instance is the class itself: imported, never created', () => {
-  const code = generate([{type: 'event_when_program_starts', next: {block: {type: 'rover_lamp', fields: {COLOR: 'red'}}}}]);
+  const code = generate([{type: 'when_app_starts', next: {block: {type: 'rover_lamp', fields: {COLOR: 'red'}}}}]);
   assert.match(code, /^from acme\.rover import Lamp$/m);
   assert.match(code, /^ {4}Lamp\.set_color\(1, 0, 0\)$/m);
   assert.doesNotMatch(code, /lamp = |Rover/);
@@ -117,14 +138,16 @@ test('a text socket has a default as a number socket does', () => {
   assert.deepEqual(argument('b', 'T', {kind: 'string', value: 'hi'}), {kind: 'string', required: true, value: 'hi', fallback: '"hi"'});
   assert.deepEqual(argument('b', 'T', {kind: 'string', required: false}), {kind: 'string', required: false, value: null, fallback: null});
   assert.throws(() => argument('b', 'T', {kind: 'string', value: 3}), /b: argument T has the value 3, which is not a text/);
+  assert.throws(() => argument('b', 'T', {kind: 'boolean', required: false, value: true}), /b: argument T is a boolean that is not required, so it cannot have a value/);
 });
 
-test('an event with a decorator is a function the brick registers', () => {
+test('the stack of an event is a function under the decorator of the block, named after the block type', () => {
   const code = generate([{type: 'rover_when_button', fields: {BUTTON: '2', EVENT: 'released'}, next: {block: {type: 'rover_motor_set', fields: {PORT: ['1']}}}}]);
-  assert.match(code, /^@rover\.button\(2\)\.when\("released"\)\ndef when_rover\(\):\n {4}rover\.motor\(1\)\.set\(80\)$/m);
+  assert.match(code, /^@rover\.button\(2\)\.when\("released"\)\ndef rover_when_button\(\):\n {4}rover\.motor\(1\)\.set\(80\)$/m);
   // The brick runs the stack: no thread starts it and nothing calls it
   assert.doesNotMatch(code, /threading/);
-  assert.doesNotMatch(code, /^\s+when_rover\(\)$/m);
+  assert.doesNotMatch(code, /^\s+rover_when_button\(\)$/m);
+  assert.match(code, /^App\.run\(\)$/m);
 });
 
 test('a menu picks the method of the decorator, and an argument that is not required is left out of it', () => {
@@ -135,15 +158,29 @@ test('a menu picks the method of the decorator, and an argument that is not requ
       next: {block: {type: 'text_print', inputs: {TEXT: {block: {type: 'rover_weather'}}}}},
     },
   ]);
-  assert.match(code, /^@rover\.distance_sensor\(4\)\.when_farther_than\(20\)\ndef when_rover\(\):\n {4}print\(rover\.weather\("Turin"\)\)$/m);
+  assert.match(code, /^@rover\.distance_sensor\(4\)\.when_farther_than\(20\)\ndef rover_when_closer\(\):\n {4}print\(rover\.weather\("Turin"\)\)$/m);
 });
 
-test('decorated stacks live next to the other events of a program', () => {
+test('the events of a brick live next to the events of the framework', () => {
   const code = generate([
-    {type: 'event_when_program_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1']}}}},
+    {type: 'when_app_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1']}}}},
     {type: 'rover_when_button', fields: {BUTTON: '1', EVENT: 'pressed'}, x: 300, y: 0, next: {block: {type: 'rover_motor_set', fields: {PORT: ['2']}}}},
   ]);
-  assert.match(code, /^def when_program_starts\(\):\n {4}rover\.motor\(1\)\.set\(80\)$/m);
-  assert.match(code, /^@rover\.button\(1\)\.when\("pressed"\)\ndef when_rover\(\):\n {4}rover\.motor\(2\)\.set\(80\)$/m);
-  assert.doesNotMatch(code, /^\s+when_rover\(\)$/m);
+  assert.match(code, /^@App\.on_start\ndef when_app_starts\(\):\n {4}rover\.motor\(1\)\.set\(80\)$/m);
+  assert.match(code, /^@rover\.button\(1\)\.when\("pressed"\)\ndef rover_when_button\(\):\n {4}rover\.motor\(2\)\.set\(80\)$/m);
+});
+
+test('the python of an event is a decorator, and only an event has one', () => {
+  const declare = (block) => installDeclared(Blockly, python, [{module: 'acme.bad', instances: {bad: {class: 'Bad'}}, category: 'Bad', blocks: {bad_block: {message: 'bad', ...block}}}]);
+  assert.throws(() => declare({kind: 'event', python: '{{bad}}.value() > 1'}), /bad_block: python is one line of Python, a decorator with its @ for an event only/);
+  assert.throws(() => declare({kind: 'statement', python: '@{{bad}}.when_ready'}), /a decorator with its @ for an event only/);
+});
+
+test('the first framework declaration wins, any other one is ignored with its blocks', () => {
+  assert.ok(blockTypes.includes('when_app_starts'));
+  assert.ok(!blockTypes.includes('other_when_starts'));
+  assert.ok(!toolbox.contents.some((category) => category.name === 'Other'));
+  const code = generate([{type: 'when_app_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1']}}}}]);
+  assert.match(code, /^App\.run\(\)$/m);
+  assert.doesNotMatch(code, /Other/);
 });

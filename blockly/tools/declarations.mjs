@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Finds the block declarations by scanning the library for blocks.yaml files, the way App Lab will do
-// without a Python interpreter: every blocks.yaml under src/arduino/, whatever package it belongs to
-// (a brick, app_utils, ...). The Python module a file belongs to is its folder, relative to src/, so the
+// Finds the block declarations by scanning the library, the way App Lab will do without a Python
+// interpreter: the blocks.framework.yaml of the framework, then every blocks.yaml under src/arduino/,
+// whatever package it belongs to (a brick, app_utils, ...). The Python module a file belongs to is its folder, relative to src/, so the
 // loader can derive the imports. Nothing is pre-generated, a new brick appears on the next scan.
 
 import {readdirSync, readFileSync} from 'node:fs';
@@ -17,9 +17,12 @@ export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..
 const SOURCE_ROOT = join(REPO_ROOT, 'src');
 const SKIP = new Set(['__pycache__', 'node_modules']);
 
-/** Every declaration, tagged with its Python module and source file, in path order. */
+/** Every declaration, tagged with its Python module and source file: the framework first, then the bricks in path order. */
 export function loadDeclarations(sourceRoot = SOURCE_ROOT) {
-  return findFiles(join(sourceRoot, 'arduino'), 'blocks.yaml').map((file) => ({
+  const root = join(sourceRoot, 'arduino');
+  // The first framework file found wins, any other one is ignored
+  const frameworks = findFiles(root, 'blocks.framework.yaml').slice(0, 1);
+  return [...frameworks, ...findFiles(root, 'blocks.yaml')].map((file) => ({
     module: relative(sourceRoot, dirname(file)).split(sep).join('.'),
     source: file,
     ...read(file),

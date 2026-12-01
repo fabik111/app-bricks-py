@@ -2,12 +2,12 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
-"""Every blocks.yaml of the library must follow the schema shipped with it, and be consistent with itself.
+"""Every blocks.yaml of the library, and its blocks.framework.yaml, must follow the schema of the format.
 
-The schema (src/arduino/app_utils/blocks.schema.json) checks the shape of a file. The other tests check what a
-schema cannot: the label and the template of a block name its own arguments or the instances of its file, an
-argument that is not required is passed by keyword, and the library as a whole declares each block type and each
-instance name once, and at most one program.
+The schema, blocks.schema.json next to this file, checks the shape of a file. docs/BLOCKS.md describes the format.
+The other tests check what a schema cannot: the label and the template of a block name its own arguments or the
+instances of its file, an argument that is not required is passed by keyword, and the library as a whole declares
+each block type and each instance name once, and one framework file.
 """
 
 import json
@@ -19,9 +19,13 @@ import pytest
 import yaml
 
 SOURCE = Path(__file__).resolve().parents[2] / "src"
-SCHEMA = json.loads((SOURCE / "arduino" / "app_utils" / "blocks.schema.json").read_text())
-FILES = sorted(SOURCE.rglob("blocks.yaml"))
+SCHEMA = json.loads((Path(__file__).parent / "blocks.schema.json").read_text())
+FRAMEWORK_NAME = "blocks.framework.yaml"
+# The framework file has the keys of a blocks.yaml, and the app section
+FRAMEWORK_SCHEMA = {"$ref": "#/$defs/framework", "$defs": SCHEMA["$defs"]}
+FILES = sorted([*SOURCE.rglob("blocks.yaml"), *SOURCE.rglob(FRAMEWORK_NAME)])
 DECLARATIONS = {file: yaml.safe_load(file.read_text()) for file in FILES}
+FRAMEWORKS = [file for file in FILES if file.name == FRAMEWORK_NAME]
 
 LABEL_ARGUMENT = re.compile(r"%(%|[A-Z][A-Z0-9_]*)")
 PLACEHOLDER = re.compile(r"\{\{\s*(\w+)\s*\}\}")
@@ -33,15 +37,8 @@ def name_of(file: Path) -> str:
 
 
 def instances(declaration: dict) -> set[str]:
-    """The names of the instances of a file: the one of `instance`, or the keys of `instances`."""
-    if "instance" in declaration:
-        return {declaration["instance"]["name"]}
+    """The names of the instances of a file."""
     return set(declaration["instances"])
-
-
-def template(block: dict) -> str:
-    """The template of a block: the decorator of an event that has one, else its python."""
-    return block.get("decorator", block.get("python", ""))
 
 
 def arguments_after(text: str, start: int) -> list[str]:
@@ -93,7 +90,8 @@ def test_the_library_declares_blocks():
 
 @pytest.mark.parametrize("file", FILES, ids=name_of)
 def test_declaration_follows_the_schema(file):
-    errors = sorted(jsonschema.Draft202012Validator(SCHEMA).iter_errors(DECLARATIONS[file]), key=lambda e: list(e.absolute_path))
+    schema = FRAMEWORK_SCHEMA if file.name == FRAMEWORK_NAME else SCHEMA
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(DECLARATIONS[file]), key=lambda e: list(e.absolute_path))
     assert not errors, "\n".join(f"{'/'.join(map(str, e.absolute_path))}: {e.message}" for e in errors)
 
 
@@ -104,7 +102,7 @@ def test_labels_and_templates_name_their_arguments(file):
         arguments = set(block.get("args", {}))
         in_label = {name for name in LABEL_ARGUMENT.findall(block["message"]) if name != "%"}
         assert in_label == arguments, f"{block_type}: the message names {sorted(in_label)}, args declares {sorted(arguments)}"
-        unknown = set(PLACEHOLDER.findall(template(block))) - arguments - instances(declaration)
+        unknown = set(PLACEHOLDER.findall(block["python"])) - arguments - instances(declaration)
         assert not unknown, f"{block_type}: the template uses {sorted(unknown)}, which is neither an argument nor an instance of the file"
 
 
@@ -113,7 +111,7 @@ def test_arguments_that_are_not_required_are_passed_by_keyword(file):
     for block_type, block in DECLARATIONS[file]["blocks"].items():
         for name, argument in block.get("args", {}).items():
             if argument.get("required") is False:
-                problem = optional_problem(template(block), name)
+                problem = optional_problem(block["python"], name)
                 assert problem is None, f"{block_type}: argument {name} is not required, so in the template it {problem}"
 
 
@@ -158,12 +156,25 @@ def test_instance_names_are_unique_in_the_library():
 @pytest.mark.parametrize("file", FILES, ids=name_of)
 def test_every_instance_is_used_by_a_block(file):
     declaration = DECLARATIONS[file]
-    templates = " ".join(template(block) for block in declaration["blocks"].values())
-    templates += " " + json.dumps(declaration.get("program", {}))
+    templates = " ".join(block["python"] for block in declaration["blocks"].values())
+    templates += " " + json.dumps(declaration.get("app", {}))
     unused = instances(declaration) - set(PLACEHOLDER.findall(templates))
     assert not unused, f"no block uses the instances {sorted(unused)}"
 
 
-def test_at_most_one_declaration_says_how_a_program_runs():
-    programs = [name_of(file) for file, declaration in DECLARATIONS.items() if "program" in declaration]
-    assert len(programs) <= 1, f"several declarations have a program section: {programs}"
+def test_the_library_has_one_framework_file():
+    """The editor uses the first framework file that it finds, so the library must have exactly one."""
+    assert [name_of(file) for file in FRAMEWORKS] == ["arduino/app_utils/blocks.framework.yaml"]
+
+
+def test_the_start_event_of_the_framework_is_one_of_its_events():
+    declaration = DECLARATIONS[FRAMEWORKS[0]]
+    start = declaration["blocks"].get(declaration["app"]["start_event"], {})
+    assert start.get("kind") == "event", "start_event must name an event block of the framework file"
+
+
+def test_a_brick_cannot_declare_how_an_app_runs():
+    """The app section belongs to the framework file: the schema refuses it in a blocks.yaml."""
+    declaration = {**DECLARATIONS[FRAMEWORKS[0]]}
+    assert not list(jsonschema.Draft202012Validator(FRAMEWORK_SCHEMA).iter_errors(declaration))
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(declaration))
