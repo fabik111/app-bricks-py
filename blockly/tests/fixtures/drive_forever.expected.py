@@ -5,13 +5,12 @@ from arduino.app_utils import App
 robot = Robot()
 
 
-# when program starts
-robot.set_speed(50)
+@App.on_start
+def when_app_starts():
+    robot.set_speed(50)
+    while True:
+        robot.move("forward", 3, "rotations")
+        robot.steer(100, 1, "rotations")
 
 
-def loop():
-    robot.move("forward", 3, "rotations")
-    robot.steer(100, 1, "rotations")
-
-
-App.run(user_loop=loop)
+App.run()

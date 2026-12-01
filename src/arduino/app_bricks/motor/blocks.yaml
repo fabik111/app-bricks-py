@@ -1,11 +1,10 @@
 # Blocks of the Motor brick for the Arduino blocks editor.
 # Commands take one port or several that run together; readings take one port.
 version: 1
-instance:
-  name: motor
-  class: Motor
+instances:
+  motor:
+    class: Motor
 category: Motors
-colour: "#0090F5"
 
 anchors:
   ports: &ports [[A, A], [B, B], [C, C], [D, D], [E, E], [F, F]]

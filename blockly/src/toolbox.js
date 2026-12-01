@@ -2,13 +2,32 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The editor palette, in a fixed category order. The editor-owned categories are defined here, the brick
-// categories come from the blocks.yaml declarations; a declared category not in the order goes at the end.
+// The editor palette, in a fixed category order. The editor-owned categories are defined here, the other
+// categories come from the declarations; a declared category not in the order goes at the end.
 
 import {COLOUR as CONTROL} from './blocks/control.js';
-import {COLOUR as EVENTS} from './blocks/events.js';
 import {COLOUR as OPERATORS} from './blocks/operators.js';
-import {COLOUR as SENSORS} from './blocks/sensors.js';
+
+const EVENTS = '#FFBF00';
+const SENSORS = '#5CB1D6';
+
+// The colours of the palette belong to the editor: a known category has its colour, any other gets the default
+const CATEGORY_COLOURS = {
+  Motors: '#0090F5',
+  'More Motors': '#0090F5',
+  Movement: '#FF4FA7',
+  'More Movement': '#FF4FA7',
+  Light: '#A050F0',
+  Sound: '#CF63CF',
+  Events: EVENTS,
+  Control: CONTROL,
+  Sensors: SENSORS,
+  Operators: OPERATORS,
+};
+export const DEFAULT_COLOUR = '#7C8A99';
+
+/** The colour of a palette category and of its blocks. */
+export const colourOf = (category) => CATEGORY_COLOURS[category] ?? DEFAULT_COLOUR;
 
 const ORDER = ['Motors', 'Movement', 'Light', 'Sound', 'Events', 'Control', 'Sensors', 'Operators', 'Variables', 'More Motors', 'More Movement', 'Lists', 'My Blocks'];
 
@@ -18,14 +37,8 @@ const block = (type, inputs = {}, extra = {}) => ({kind: 'block', type, inputs, 
 const category = (name, colour, contents) => ({kind: 'category', name, colour, contents});
 
 const EDITOR_CATEGORIES = [
-  category('Events', EVENTS, [
-    block('event_when_program_starts'),
-    block('event_when_timer', {VALUE: number(10)}),
-    block('event_when_condition'),
-    block('event_when_received'),
-    block('event_broadcast'),
-    block('event_broadcast_and_wait'),
-  ]),
+  // The blocks of these two come from the declarations: the events and the timer of the framework, the sensors of the bricks
+  category('Events', EVENTS, []),
   category('Control', CONTROL, [
     block('control_wait', {DURATION: number(1)}),
     block('controls_repeat_ext', {TIMES: number(10)}),
@@ -36,7 +49,7 @@ const EDITOR_CATEGORIES = [
     block('controls_whileUntil', {}, {fields: {MODE: 'UNTIL'}}),
     block('control_stop'),
   ]),
-  category('Sensors', SENSORS, [block('sensor_timer'), block('sensor_reset_timer')]),
+  category('Sensors', SENSORS, []),
   category('Operators', OPERATORS, [
     block('math_random_int', {FROM: number(1), TO: number(10)}),
     block('math_arithmetic', {A: number(0), B: number(0)}),

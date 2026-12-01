@@ -2,170 +2,127 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://arduino.cc/app-bricks/blocks.schema.json",
   "title": "blocks.yaml: the blocks a brick declares for the App Lab blocks editor",
-  "type": "object",
-  "additionalProperties": false,
-  "required": [
-    "version",
-    "category",
-    "blocks"
-  ],
-  "oneOf": [
-    {
-      "required": [
-        "instance"
-      ],
-      "not": {
-        "required": [
-          "instances"
-        ]
-      }
-    },
-    {
-      "required": [
-        "instances"
-      ],
-      "not": {
-        "required": [
-          "instance"
-        ]
-      }
-    }
-  ],
-  "properties": {
-    "version": {
-      "const": 1,
-      "description": "Version of this format. New optional keys do not change it."
-    },
-    "instance": {
+  "$ref": "#/$defs/declaration",
+  "unevaluatedProperties": false,
+  "$defs": {
+    "declaration": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
-        "name",
-        "class"
+        "version",
+        "instances",
+        "category",
+        "blocks"
       ],
-      "description": "The instance the blocks act on, for a file with one class. Use instances for several.",
       "properties": {
-        "name": {
-          "type": "string",
-          "pattern": "^[a-z_][a-z0-9_]*$",
-          "description": "The name of the instance in the templates, as {{name}}, and in the generated program."
+        "version": {
+          "const": 1,
+          "description": "Version of this format. New optional keys do not change it."
         },
-        "class": {
-          "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-          "description": "The class, imported from the module of the folder the file sits in."
-        },
-        "static": {
-          "type": "boolean",
-          "description": "True: nothing is created and the class is used as it is."
-        },
-        "requires_start": {
-          "type": "boolean",
-          "description": "True: App.run() must have started the instance before a block uses it."
-        }
-      }
-    },
-    "instances": {
-      "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z_][a-z0-9_]*$"
-      },
-      "minProperties": 1,
-      "description": "The instances the blocks act on, by name, for a file with several classes. A template names one as {{key}}.",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "class"
-        ],
-        "properties": {
-          "class": {
-            "type": "string",
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
-            "description": "The class, imported from the module of the folder the file sits in."
+        "instances": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z_][a-z0-9_]*$"
           },
-          "static": {
-            "type": "boolean",
-            "description": "True: nothing is created and the class is used as it is."
-          },
-          "requires_start": {
-            "type": "boolean",
-            "description": "True: App.run() must have started the instance before a block uses it."
+          "minProperties": 1,
+          "description": "The instances the blocks act on, by name. The name is the variable of the generated program, and a template names the instance as {{name}}. It is unique in the library.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "class"
+            ],
+            "properties": {
+              "class": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "description": "The class, imported from the module of the folder the file sits in."
+              },
+              "static": {
+                "type": "boolean",
+                "description": "True: nothing is created and the class is used as it is."
+              }
+            }
           }
-        }
-      }
-    },
-    "category": {
-      "type": "string",
-      "description": "The palette category of the blocks."
-    },
-    "colour": {
-      "type": "string",
-      "pattern": "^#[0-9A-Fa-f]{6}$",
-      "description": "A hint only: the palette belongs to the editor."
-    },
-    "imports": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Module names or import lines every block needs."
-    },
-    "program": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "How a program runs. At most one file of the library declares it.",
-      "properties": {
-        "imports": {
+        },
+        "category": {
+          "type": "string",
+          "description": "The palette category of the blocks."
+        },
+        "additional_imports": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Module names or import lines every block needs. The classes of the instances are imported without it."
         },
-        "run": {
-          "type": "string"
+        "anchors": {
+          "description": "Reserved for YAML anchors, ignored by readers."
         },
-        "run_idle": {
-          "type": "string"
-        },
-        "stop": {
-          "type": "string"
-        },
-        "stop_from_thread": {
-          "type": "string"
-        },
-        "starts_instances": {
-          "type": "boolean"
-        },
-        "events": {
+        "blocks": {
           "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z_][a-z0-9_]*$"
+          },
+          "minProperties": 1,
           "additionalProperties": {
-            "type": "string"
+            "$ref": "#/$defs/block"
+          },
+          "description": "The blocks, by block type. A type is unique in the library."
+        }
+      }
+    },
+    "framework": {
+      "description": "blocks.framework.yaml: the framework part of the blocks. The editor uses the first one that it finds and ignores any other.",
+      "$ref": "#/$defs/declaration",
+      "unevaluatedProperties": false,
+      "required": [
+        "app"
+      ],
+      "properties": {
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "run_idle",
+            "stop",
+            "stop_from_event",
+            "start_event"
+          ],
+          "description": "How the editor turns the blocks into an app.",
+          "properties": {
+            "run": {
+              "type": "string",
+              "description": "The entry point of an app with a loop. {{loop}} is the function it calls repeatedly."
+            },
+            "run_idle": {
+              "type": "string",
+              "description": "The entry point of an app where only the events do the work."
+            },
+            "stop": {
+              "type": "string",
+              "description": "The statement that ends the app from inside the loop function."
+            },
+            "stop_from_event": {
+              "type": "string",
+              "description": "The statement that ends the app from an event."
+            },
+            "start_event": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]*$",
+              "description": "The block type of the event that runs when the app starts."
+            }
           }
         }
       }
     },
-    "anchors": {
-      "description": "Reserved for YAML anchors, ignored by readers."
-    },
-    "blocks": {
-      "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z_][a-z0-9_]*$"
-      },
-      "minProperties": 1,
-      "additionalProperties": {
-        "$ref": "#/$defs/block"
-      }
-    }
-  },
-  "$defs": {
     "block": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "kind",
-        "message"
+        "message",
+        "python"
       ],
       "properties": {
         "kind": {
@@ -174,21 +131,24 @@
             "expression",
             "boolean",
             "event"
-          ]
+          ],
+          "description": "statement: connects above and below. expression: returns a value. boolean: returns a condition. event: starts a stack."
         },
         "message": {
           "type": "string",
           "description": "The label: %NAME marks an argument, %% a percent sign."
         },
         "tooltip": {
-          "type": "string"
+          "type": "string",
+          "description": "The help text of the block."
         },
         "category": {
           "type": "string",
           "description": "Overrides the category of the file."
         },
         "inline": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "True: the sockets stay on one line."
         },
         "args": {
           "type": "object",
@@ -197,27 +157,19 @@
           },
           "additionalProperties": {
             "$ref": "#/$defs/argument"
-          }
+          },
+          "description": "The arguments, by the name the message and the template use."
         },
-        "imports": {
+        "additional_imports": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Module names or import lines this block needs."
         },
         "python": {
           "type": "string",
-          "description": "One line of Python. For an event without a decorator: the condition that starts the stack."
-        },
-        "decorator": {
-          "type": "string",
-          "description": "Event only: the decorator of the brick that registers the stack, without the @."
-        },
-        "trigger": {
-          "enum": [
-            "changed"
-          ],
-          "description": "Event with python only: run the stack when the value changes."
+          "description": "One line of Python. For an event: the decorator of the function that the stack becomes, with its @."
         },
         "output": {
           "enum": [
@@ -238,55 +190,17 @@
             }
           },
           "then": {
-            "oneOf": [
-              {
-                "required": [
-                  "decorator"
-                ],
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "python"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "trigger"
-                      ]
-                    }
-                  ]
-                }
-              },
-              {
-                "required": [
-                  "python"
-                ],
-                "not": {
-                  "required": [
-                    "decorator"
-                  ]
-                }
+            "properties": {
+              "python": {
+                "pattern": "^@"
               }
-            ]
+            }
           },
           "else": {
-            "required": [
-              "python"
-            ],
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "decorator"
-                  ]
-                },
-                {
-                  "required": [
-                    "trigger"
-                  ]
-                }
-              ]
+            "properties": {
+              "python": {
+                "pattern": "^[^@]"
+              }
             }
           }
         },
@@ -388,6 +302,23 @@
                     ]
                   }
                 }
+              },
+              "if": {
+                "properties": {
+                  "required": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "required"
+                ]
+              },
+              "else": {
+                "properties": {
+                  "value": {
+                    "minItems": 1
+                  }
+                }
               }
             },
             "else": {
@@ -449,6 +380,23 @@
             "properties": {
               "value": {
                 "type": "boolean"
+              }
+            },
+            "if": {
+              "properties": {
+                "required": {
+                  "const": false
+                }
+              },
+              "required": [
+                "required"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "value"
+                ]
               }
             }
           }

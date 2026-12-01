@@ -1,0 +1,69 @@
+# The framework part of the blocks: how an app runs, and the blocks that every app has.
+# The editor uses the first blocks.framework.yaml that it finds and ignores any other one.
+# So the editor must scan this library before any other brick.
+version: 1
+instances:
+  app:
+    class: App
+    static: true        # App is used as it is, nothing is created
+category: Events
+
+# How the editor turns the blocks into an app
+app:
+  run: "{{app}}.run(user_loop={{loop}})"     # the entry point of an app with a loop, {{loop}} is the function it calls repeatedly
+  run_idle: "{{app}}.run()"                  # the entry point of an app where only the events do the work
+  stop: raise StopIteration                  # ends the app from inside the loop function
+  stop_from_event: "{{app}}.stop()"          # ends the app from an event
+  start_event: when_app_starts               # the event that runs when the app starts
+
+blocks:
+  when_app_starts:
+    kind: event
+    message: when app starts
+    python: "@{{app}}.on_start"
+  when_timer:
+    kind: event
+    message: "when timer > %VALUE"
+    tooltip: Runs once each time the timer passes the value.
+    args:
+      VALUE: {kind: number, value: 10}
+    python: "@{{app}}.on_timer({{VALUE}})"
+  when_condition:
+    kind: event
+    message: "when %CONDITION"
+    tooltip: Runs each time the condition turns true.
+    args:
+      CONDITION: {kind: boolean}
+    python: "@{{app}}.on_condition(lambda: {{CONDITION}})"
+  when_message:
+    kind: event
+    message: "when I receive %MESSAGE"
+    args:
+      MESSAGE: {kind: text, value: message1}
+    python: "@{{app}}.on_message({{MESSAGE}})"
+  app_broadcast:
+    kind: statement
+    message: "broadcast %MESSAGE"
+    tooltip: Start every "when I receive" stack with this message.
+    args:
+      MESSAGE: {kind: text, value: message1}
+    python: "{{app}}.broadcast({{MESSAGE}})"
+  app_broadcast_and_wait:
+    kind: statement
+    message: "broadcast %MESSAGE and wait"
+    tooltip: Start every "when I receive" stack with this message and wait until they are done.
+    args:
+      MESSAGE: {kind: text, value: message1}
+    python: "{{app}}.broadcast({{MESSAGE}}, wait=True)"
+
+  app_timer:
+    kind: expression
+    category: Sensors
+    message: timer
+    tooltip: Seconds since the app started or the timer was reset.
+    python: "{{app}}.timer()"
+  app_reset_timer:
+    kind: statement
+    category: Sensors
+    message: reset timer
+    python: "{{app}}.reset_timer()"

@@ -7,18 +7,17 @@ robot = Robot()
 wave_generator = WaveGenerator()
 
 
-# when program starts
-Leds.set_led1_color(0, 1, 0)
-robot.set_speed(40)
+@App.on_start
+def when_app_starts():
+    Leds.set_led1_color(0, 1, 0)
+    robot.set_speed(40)
+    while True:
+        robot.move("forward", 1, "rotations")
+        wave_generator.play_note(60, 0.2)
+        if App.timer() > 10:
+            robot.stop_moving()
+            Leds.set_led1_color(1, 0, 0)
+            App.stop()  # stop the app
 
 
-def loop():
-    robot.move("forward", 1, "rotations")
-    wave_generator.play_note(60, 0.2)
-    if robot.timer() > 10:
-        robot.stop_moving()
-        Leds.set_led1_color(1, 0, 0)
-        raise StopIteration  # stop the app
-
-
-App.run(user_loop=loop)
+App.run()

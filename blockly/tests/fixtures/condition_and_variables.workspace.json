@@ -4,7 +4,7 @@
     "languageVersion": 0,
     "blocks": [
       {
-        "type": "event_when_program_starts",
+        "type": "when_app_starts",
         "x": 20,
         "y": 20,
         "next": {
@@ -14,7 +14,7 @@
             "inputs": {"VALUE": {"block": {"type": "math_number", "fields": {"NUM": 0}}}},
             "next": {
               "block": {
-                "type": "sensor_reset_timer",
+                "type": "app_reset_timer",
                 "next": {
                   "block": {
                     "type": "control_forever",
@@ -55,7 +55,7 @@
                                           "type": "logic_compare",
                                           "fields": {"OP": "GT"},
                                           "inputs": {
-                                            "A": {"block": {"type": "sensor_timer"}},
+                                            "A": {"block": {"type": "app_timer"}},
                                             "B": {"shadow": {"type": "math_number", "fields": {"NUM": 2}}}
                                           }
                                         }
@@ -78,7 +78,7 @@
         }
       },
       {
-        "type": "event_when_condition",
+        "type": "when_condition",
         "x": 400,
         "y": 20,
         "inputs": {

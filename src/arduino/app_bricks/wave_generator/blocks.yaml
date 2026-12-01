@@ -1,12 +1,10 @@
 # Blocks of the Wave Generator brick for the Arduino blocks editor.
 # Notes are MIDI numbers, 60 is middle C.
 version: 1
-instance:
-  name: wave_generator
-  class: WaveGenerator
-  requires_start: true
+instances:
+  wave_generator:
+    class: WaveGenerator
 category: Sound
-colour: "#CF63CF"
 
 blocks:
   sound_beep_for:

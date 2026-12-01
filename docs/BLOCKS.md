@@ -1,13 +1,13 @@
 # Blocks
 
-A brick can be used from the blocks editor of Arduino App Lab. To make this possible, the brick declares its blocks in a `blocks.yaml` file next to its Python code. The file is plain data: each block has a shape, a label and the one line of Python that it stands for. The editor finds the file in the installed library and generates the program. The brick adds no other code.
+A brick can be used from the blocks editor of Arduino App Lab. To make this possible, the brick declares its blocks in a `blocks.yaml` file next to its Python code. The file is plain data: each block has a shape, a label and the one line of Python that it stands for. The editor finds the file in the installed library and generates the app. The brick adds no other code.
 
-Blocks that do not belong to a brick, such as control flow, operators and variables, belong to the editor and are not declared here.
+Control flow, operators and variables belong to the editor and are not declared. The events and the timer that every app has belong to the framework, see [The framework file](#the-framework-file).
 
 ## Add blocks to a brick
 
 1. Create `blocks.yaml` in the folder of the brick, next to its `__init__.py`.
-2. Declare the instance that the blocks act on.
+2. Declare the instance that the blocks act on, under `instances`.
 3. Declare one block for each method that you want to offer.
 4. Run the checks, see [Check a declaration](#check-a-declaration).
 
@@ -15,12 +15,10 @@ This is a complete file with one block of the Wave Generator brick:
 
 ```yaml
 version: 1
-instance:
-  name: wave_generator
-  class: WaveGenerator
-  requires_start: true
+instances:
+  wave_generator:
+    class: WaveGenerator
 category: Sound
-colour: "#CF63CF"
 blocks:
   sound_beep_for:
     kind: statement
@@ -32,32 +30,30 @@ blocks:
     python: "{{wave_generator}}.play_note({{NOTE}}, {{DURATION}})"
 ```
 
-With its default values, this block generates `wave_generator.play_note(60, 0.2)`. The generated program imports `WaveGenerator` from the module of the folder, `arduino.app_bricks.wave_generator`, and creates the instance once with `wave_generator = WaveGenerator()`.
+With its default values, this block generates `wave_generator.play_note(60, 0.2)`. The generated app imports `WaveGenerator` from the module of the folder, `arduino.app_bricks.wave_generator`, and creates the instance once with `wave_generator = WaveGenerator()`.
 
 ## The file
 
 | Key | Required | Meaning |
 |---|---|---|
 | `version` | yes | The version of the format. It is `1`. |
-| `instance` | one of the two | The instance that the blocks act on, for a file with one class. |
-| `instances` | one of the two | The instances by name, for a file with several classes. |
-| `category` | yes | The palette category of the blocks. |
+| `instances` | yes | The instances that the blocks act on, by name. |
+| `category` | yes | The palette category of the blocks. A name that the editor has, such as `Events` or `Sensors`, adds the blocks to that category. Any other name makes a new category. The editor chooses the colour. |
 | `blocks` | yes | The blocks, by block type. |
-| `colour` | no | The colour of the blocks, as `"#RRGGBB"`. It is a hint that the editor can ignore. |
-| `imports` | no | Module names or import lines that every block needs. |
+| `additional_imports` | no | Module names or import lines that every block needs. The classes of the instances are imported without it. |
 
 ## Instances
 
+The key of an entry of `instances` is the name of the instance. It is the variable in the generated app, and a template refers to it as `{{name}}`. Derive it from the name of the brick: `wave_generator` for `WaveGenerator`, or a short form such as `vod` for `VideoObjectDetection`. It is in lowercase and must be unique in the library.
+
 | Key | Required | Meaning |
 |---|---|---|
-| `name` | yes | The variable in the generated program. A template refers to it as `{{name}}`. It is in lowercase and must be unique in the library. |
 | `class` | yes | The class, imported from the module of the folder. |
 | `static` | no | `true` means that nothing is created and the class is used as it is. Use it for a class with static methods. |
-| `requires_start` | no | `true` means that `App.run()` must start the instance before a block uses it. |
 
-The program creates an instance with no constructor arguments. Configuration is done by blocks.
+The app creates an instance with no constructor arguments, and `App.run()` starts it. Configuration is done by blocks.
 
-A file with several classes uses `instances` in place of `instance`. The key of each entry is the name of the instance, so an entry has no `name` key. The classes of this example are not in the library:
+A file with several classes declares one entry for each. The classes of this example are not in the library:
 
 ```yaml
 instances:
@@ -75,26 +71,24 @@ The key of a block is its type, in lowercase with underscores, such as `sound_be
 |---|---|---|
 | `kind` | yes | The shape of the block: `statement`, `expression`, `boolean` or `event`. |
 | `message` | yes | The label. `%NAME` marks the place of an argument and `%%` is a percent sign. |
-| `python` | yes | The template: one line of Python. An event with a `decorator` does not have it. |
+| `python` | yes | The template: one line of Python. |
 | `args` | no | The arguments, by name. The label and `args` must have the same names. |
 | `tooltip` | no | The help text of the block. |
 | `category` | no | A category for this block, in place of the category of the file. |
 | `inline` | no | `true` keeps the sockets on one line. |
-| `imports` | no | Module names or import lines that this block needs. |
+| `additional_imports` | no | Module names or import lines that this block needs. |
 | `output` | no | For an expression only: what it returns, `number`, `text` or `any`. The default is `number`. |
-| `decorator` | no | For an event only, see [Events](#events). |
-| `trigger` | no | For an event only, see [Events](#events). |
 
 | Kind | Shape | Template |
 |---|---|---|
 | `statement` | Connects to the blocks above and below. | A statement. |
 | `expression` | Returns a value. | An expression. |
 | `boolean` | Returns true or false. | A condition. |
-| `event` | Starts a stack of blocks. | A decorator or a condition, see [Events](#events). |
+| `event` | Starts a stack of blocks. | A decorator, see [Events](#events). |
 
-In a template, `{{name}}` in lowercase is an instance of the file and `{{NAME}}` in uppercase is an argument.
+In a template, a name in lowercase such as `{{wave_generator}}` is an instance of the file, and a name in uppercase such as `{{NOTE}}` is an argument.
 
-Keep the template to one call. If a block needs more than one line, add a method with the shape of the block to the brick. `WaveGenerator.play_note(note, seconds)` exists for this reason. The logic stays in tested Python and the generated program stays easy to read.
+Keep the template to one call. If a block needs more than one line, add a method with the shape of the block to the brick. `WaveGenerator.play_note(note, seconds)` exists for this reason. The logic stays in tested Python and the generated app stays easy to read.
 
 ## Arguments
 
@@ -163,46 +157,52 @@ blocks:
 
 This block generates `wave_generator.play_note(60)` when the duration is empty, and `wave_generator.play_note(60, seconds=2)` when it holds `2`.
 
-Without `value`, an argument that is not required starts empty. With `value`, it starts with that default, and the user can remove it.
+Without `value`, an argument that is not required starts empty. With `value`, it starts with that default, and the user can remove it. A `boolean` that is not required cannot have a `value`, because its socket always starts empty.
 
 ## Events
 
-An `event` block starts a stack of blocks. Declare it in one of two ways. The two blocks below are examples, they are not in the library.
+An `event` block starts a stack of blocks. The stack becomes a function, and the `python` of the block is the decorator of that function, written with its `@`. The decorator registers the function, and the brick runs it. The function has the name of the block type.
 
-**With `decorator`.** The value is the template of a decorator of the brick, without the `@`. The stack becomes a function, and the decorator registers it. Use this way when the brick has event decorators.
-
-```yaml
-blocks:
-  robot_when_message:
-    kind: event
-    message: "when I receive %MESSAGE"
-    args:
-      MESSAGE: {kind: text, value: go}
-    decorator: "{{robot}}.when_event({{MESSAGE}})"
-```
-
-**With `python`.** The template is a condition, and the stack runs each time the condition becomes true. With `trigger: changed`, the template is a reading, and the stack runs each time its value changes.
+This block is an example, its class is not in the library:
 
 ```yaml
+instances:
+  buttons:
+    class: Buttons
 blocks:
-  distance_sensor_when_closer:
+  buttons_when_pressed:
     kind: event
-    message: "when %PORT is closer than %VALUE cm"
+    message: "when button %BUTTON is pressed"
     args:
-      PORT: {kind: dropdown, options: [[A, A], [B, B]]}
-      VALUE: {kind: number, value: 8}
-    python: '{{distance_sensor}}.distance({{PORT}}, "cm") < {{VALUE}}'
+      BUTTON: {kind: dropdown, options: [["1", "1", "1"], ["2", "2", "2"]]}
+    python: "@{{buttons}}.when_pressed({{BUTTON}})"
 ```
+
+With a stack below it, the block generates:
+
+```python
+@buttons.when_pressed(1)
+def buttons_when_pressed():
+    ...
+```
+
+A brick declares only the events of its own device. The framework declares the events that every app has: "when app starts", "when timer", "when condition" and "when I receive". To run a stack on a reading of a brick, the user puts a `boolean` block of the brick in "when condition".
+
+## The framework file
+
+The framework has its own declaration, [src/arduino/app_utils/blocks.framework.yaml](../src/arduino/app_utils/blocks.framework.yaml). It has the format of a `blocks.yaml`, plus an `app` section that tells the editor how to turn the blocks into an app: the entry point, the statements that stop the app, and the event that runs when the app starts. It also declares the blocks that every app has.
+
+A brick cannot declare the `app` section. The editor uses the first `blocks.framework.yaml` that it finds and ignores any other one, so the editor must scan this library before any other brick.
 
 ## Check a declaration
 
-The format is defined by a JSON Schema, [src/arduino/app_utils/blocks.schema.json](../src/arduino/app_utils/blocks.schema.json). This command checks every `blocks.yaml` of the library:
+The format is defined by a JSON Schema, [tests/arduino/blocks.schema.json](../tests/arduino/blocks.schema.json). This command checks every `blocks.yaml` of the library:
 
 ```sh
 task test:bricks -- tests/arduino/test_blocks_declarations.py
 ```
 
-The test validates each file against the schema. It also checks the rules that a schema cannot express:
+The test validates each file, and the framework file, against the schema. It also checks the rules that a schema cannot express:
 
 - The label of a block and its `args` have the same names.
 - A template uses only the arguments of its block and the instances of its file.

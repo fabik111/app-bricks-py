@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The library must declare its blocks and how a program runs, every one of our blocks must have a Python
+// The library must declare its blocks and how an app runs, every one of our blocks must have a Python
 // generator and a palette entry, and the palette must load.
 
 import assert from 'node:assert/strict';
@@ -22,9 +22,8 @@ const declarations = loadDeclarations();
 // A block that no brick declares, to test the arguments that are not required
 const optional = {
   module: 'test.optional',
-  instance: {name: 'say', class: 'say', static: true},
+  instances: {say: {class: 'say', static: true}},
   category: 'Test',
-  colour: '#888888',
   blocks: {
     test_say: {
       kind: 'statement',
@@ -45,14 +44,15 @@ const {toolbox, blockTypes} = install(Blockly, python, [...declarations, optiona
 
 test('the library declares blocks next to the Python they describe', () => {
   const modules = declarations.map((d) => d.module);
-  assert.deepEqual(modules, ['arduino.app_bricks.distance_sensor', 'arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
+  assert.deepEqual(modules, ['arduino.app_utils', 'arduino.app_bricks.distance_sensor', 'arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
 });
 
-test('the library declares how a program runs', () => {
-  const programs = declarations.filter((d) => d.program);
-  assert.deepEqual(programs.map((d) => d.module), ['arduino.app_bricks.robot']);
-  assert.equal(programs[0].program.run, 'App.run(user_loop={{loop}})');
-  assert.equal(programs[0].program.events.program_starts, '@{{robot}}.when_program_starts');
+test('the framework file of the library declares how an app runs, and comes first', () => {
+  const frameworks = declarations.filter((d) => d.app);
+  assert.deepEqual(frameworks.map((d) => d.module), ['arduino.app_utils']);
+  assert.equal(declarations[0], frameworks[0]);
+  assert.equal(frameworks[0].app.run, '{{app}}.run(user_loop={{loop}})');
+  assert.equal(frameworks[0].blocks.when_app_starts.python, '@{{app}}.on_start');
 });
 
 test('an argument has a kind, a default value and, for a dropdown, options', () => {
@@ -134,7 +134,7 @@ test('a number that is not required starts with a value that can be removed', ()
   assert.deepEqual(state.inputs, {PAUSE: {block: {type: 'math_number', fields: {NUM: 2}}}});
   const workspace = new Blockly.Workspace();
   try {
-    Blockly.serialization.workspaces.load({blocks: {languageVersion: 0, blocks: [{type: 'event_when_program_starts', next: {block: state}}]}}, workspace);
+    Blockly.serialization.workspaces.load({blocks: {languageVersion: 0, blocks: [{type: 'when_app_starts', next: {block: state}}]}}, workspace);
     const line = () => generateProgram(Blockly, python, workspace).split('\n').find((text) => text.includes('say(')).trim();
     assert.equal(line(), 'say("hi", pause=2)');
     const pause = workspace.getBlocksByType('test_say')[0].getInputTargetBlock('PAUSE');
@@ -151,7 +151,7 @@ test('the program leaves out the empty arguments that are not required', () => {
     const workspace = new Blockly.Workspace();
     try {
       const block = {type: 'test_say', ...state};
-      Blockly.serialization.workspaces.load({blocks: {languageVersion: 0, blocks: [{type: 'event_when_program_starts', next: {block}}]}}, workspace);
+      Blockly.serialization.workspaces.load({blocks: {languageVersion: 0, blocks: [{type: 'when_app_starts', next: {block}}]}}, workspace);
       return generateProgram(Blockly, python, workspace).split('\n').find((line) => line.includes('say(')).trim();
     } finally {
       workspace.dispose();

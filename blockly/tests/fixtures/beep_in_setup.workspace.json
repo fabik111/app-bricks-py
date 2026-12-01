@@ -3,7 +3,7 @@
     "languageVersion": 0,
     "blocks": [
       {
-        "type": "event_when_program_starts",
+        "type": "when_app_starts",
         "x": 20,
         "y": 20,
         "next": {
