@@ -12,6 +12,7 @@ from collections import deque
 import time
 
 from . import peripheral_registry
+from .app_events import AppEvents, Decorator, Handler
 from .errors import report_exception
 from .logger import Logger
 from collections.abc import Callable
@@ -56,6 +57,13 @@ SHUTDOWN_BRICKS_BUDGET_S = SHUTDOWN_GRACE_PERIOD_S - SHUTDOWN_HEADROOM_S - SHUTD
 
 Whatever the grace period has left once the headroom and the peripherals are accounted for, so
 raising either of those cannot push the shutdown past the grace period.
+"""
+
+SHUTDOWN_STOP_FUNCTIONS_BUDGET_S = 1.0
+"""Max time, in seconds, given to the functions registered with App.on_stop.
+
+Nested inside the brick budget, as they run while the bricks still work: a function that is not
+done in time is left behind, and the bricks get what is left of their budget.
 """
 
 SHUTDOWN_LOCK_BUDGET_S = 0.5
@@ -173,6 +181,10 @@ class AppController:
         self._app_lock = threading.Lock()
         self._running = False
         self._stopping = False
+        self._events = AppEvents(ignore=self._is_rerun)
+        self._stop_lock = threading.Lock()
+        self._stop_requested = False
+        self._stop_flag = threading.Event()  # Set by stop() where a signal cannot reach the main thread, watched by loop()
 
     def register(self, brick: object) -> None:
         """Registers a brick for being managed automatically by the AppController.
@@ -250,6 +262,8 @@ class AppController:
         When running inside a framework that manages the process lifecycle (e.g. Streamlit),
         bricks are started but the blocking loop is skipped. The framework is responsible for
         keeping the process alive; brick daemon threads terminate automatically with the process.
+        There, register the event functions before `App.run()`: the framework runs the script again
+        at each interaction, so what the script registers once the app runs is ignored.
 
         Args:
             user_loop (callable, optional): A user-defined function to run instead of the default infinite loop.
@@ -260,6 +274,8 @@ class AppController:
 
         self._running = True
         self._stopping = False
+        self._stop_requested = False
+        self._stop_flag.clear()
         # Re-arm the one-shot peripheral release so a restarted app releases its peripherals again
         peripheral_registry.Peripherals.reset()
 
@@ -267,6 +283,8 @@ class AppController:
             # Starting the bricks is the slow part of the startup: inside the try, a SIGTERM
             # landing while they start still stops the ones already running.
             self._start_managed_bricks()
+            # The events run only once every brick is started, so an event function can use any of them
+            self._events.start()
             logger.info("App started")
 
             if self._is_framework_managed():
@@ -291,6 +309,104 @@ class AppController:
 
         if exit_code:
             self._exit(exit_code)
+
+    # Each event registration works as a decorator, `@App.on_condition(condition)`, and as a call, `App.on_condition(condition, handler)`
+    # A registration also works while the app runs, except for on_start
+
+    def _is_rerun(self) -> bool:
+        """Tells that a framework such as Streamlit runs the script again while the app already runs.
+
+        The script then registers its functions again, so these registrations are ignored and the ones of the first run stay.
+        """
+        # Streamlit is looked for only when it is loaded, so that a normal app never pays for its import
+        return self._running and "streamlit" in sys.modules and self._is_framework_managed()
+
+    def on_start(self, handler: Handler) -> Handler:
+        """Run the function once when the app starts, after the bricks are started.
+
+        Call it before `App.run()`: a function given after the app started does not run.
+
+        Args:
+            handler (callable): The function to run, in its own thread.
+        """
+        return self._events.on_start(handler)
+
+    def on_stop(self, handler: Handler) -> Handler:
+        """Run the function when the app stops, while the bricks still work.
+
+        The function has SHUTDOWN_STOP_FUNCTIONS_BUDGET_S to finish. After that the shutdown goes on without it.
+
+        Args:
+            handler (callable): The function to run, in its own thread.
+        """
+        return self._events.on_stop(handler)
+
+    def on_timer(self, seconds: float, handler: Handler | None = None) -> Decorator:
+        """Run the function each time the timer passes the given seconds.
+
+        Args:
+            seconds (float): The value of the timer that runs the function.
+            handler (callable, optional): The function to run. Without it, use the result as a decorator.
+        """
+        return self._events.on_timer(seconds, handler)
+
+    def on_condition(self, condition: Callable[[], bool], handler: Handler | None = None) -> Decorator:
+        """Run the function each time the condition turns true, not again while it still runs.
+
+        Args:
+            condition (callable): A function without arguments, checked repeatedly.
+            handler (callable, optional): The function to run. Without it, use the result as a decorator.
+        """
+        return self._events.on_condition(condition, handler)
+
+    def on_message(self, name: str, handler: Handler | None = None) -> Decorator:
+        """Run the function each time the message is broadcast.
+
+        Args:
+            name (str): The name of the message.
+            handler (callable, optional): The function to run. Without it, use the result as a decorator.
+        """
+        return self._events.on_message(name, handler)
+
+    def broadcast(self, name: str, wait: bool = False) -> None:
+        """Run every function registered for the message, each in its own thread.
+
+        Args:
+            name (str): The name of the message.
+            wait (bool): True to wait until the functions are done.
+        """
+        self._events.broadcast(name, wait)
+
+    def timer(self) -> float:
+        """Seconds since the app started or the timer was reset."""
+        return self._events.timer()
+
+    def reset_timer(self) -> None:
+        """Restart the timer from zero."""
+        self._events.reset_timer()
+
+    def stop(self) -> None:
+        """End the app, from any thread, as a stop request does. A function that calls it ends there.
+
+        Only the first call asks to stop: a second signal would interrupt the shutdown that the first one started.
+
+        On Windows, a loop function that is blocked, in a sleep for example, ends that call before the app stops.
+        """
+        with self._stop_lock:
+            first = not (self._stop_requested or self._stopping)
+            self._stop_requested = True
+        main_thread = threading.main_thread()
+        if first:
+            if sys.platform != "win32" and main_thread.ident is not None:
+                # Sent to the main thread, the one that handles signals: sent to this thread, it would wait for the main thread to wake up
+                signal.pthread_kill(main_thread.ident, signal.SIGTERM)
+            else:
+                # Windows cannot send a signal to a chosen thread, so the main thread also watches a flag
+                signal.raise_signal(signal.SIGTERM)
+                self._stop_flag.set()
+        if threading.current_thread() is not main_thread:
+            # Ends this thread quietly, so that an event function does not go on while the app stops
+            raise SystemExit
 
     def _exit(self, code: int) -> Never:
         """Ends the process right after a clean shutdown, without the interpreter teardown.
@@ -348,8 +464,12 @@ class AppController:
         self._stopping = True
         started_at = time.monotonic()
 
+        bricks_deadline = started_at + SHUTDOWN_BRICKS_BUDGET_S
         try:
-            self._stop_all_bricks()
+            self._events.stop()
+            # The stop functions run while the bricks still work, inside the budget of the bricks
+            self._events.run_stops(min(bricks_deadline, started_at + SHUTDOWN_STOP_FUNCTIONS_BUDGET_S))
+            self._stop_all_bricks(bricks_deadline)
         finally:
             # Peripherals are released only once every brick has been stopped: bricks own the
             # capture loops, and a peripheral's stop() has to wait for an in-flight capture to
@@ -414,7 +534,7 @@ class AppController:
 
         Returns:
             int: The exit code describing why the loop terminated:
-                - 128 + SIGTERM when user_loop raised StopIteration, the same code as a stop request
+                - 128 + SIGTERM when user_loop raised StopIteration or App.stop() was called, the same code as a stop request
                 - 128 + signal number for termination signals
                 - 1 when user_loop raised any other exception
         """
@@ -433,11 +553,13 @@ class AppController:
                 signal.signal(signal.SIGTERM, handle_signal)
 
             if user_loop:
-                while True:
+                while not self._stop_flag.is_set():
                     user_loop()
             else:
-                while True:
-                    time.sleep(10)
+                while not self._stop_flag.wait(1.0):
+                    pass
+            logger.debug("Stop asked by App.stop()")
+            return min(128 + signal.SIGTERM, 255)
         except StopIteration:
             logger.debug("StopIteration received from user loop")
             # A code above 128 is what the launcher reads as a stopped app; any other code, 0
@@ -460,14 +582,15 @@ class AppController:
                 self._start(brick)
         logger.debug("All managed bricks started")
 
-    def _stop_all_bricks(self) -> None:
+    def _stop_all_bricks(self, deadline: float | None = None) -> None:
         """Stops every running brick, in reverse start order, within a single global budget.
 
         The budget is global rather than per brick: a brick that refuses to stop consumes its own
         fair share and is then abandoned, so the bricks after it, and the peripheral release that
         follows, still get their time.
         """
-        deadline = time.monotonic() + SHUTDOWN_BRICKS_BUDGET_S
+        if deadline is None:
+            deadline = time.monotonic() + SHUTDOWN_BRICKS_BUDGET_S
 
         # The budget starts before the lock is taken, so waiting on a concurrent register() or
         # start_brick() cannot push the shutdown past the deadline. If the lock cannot be taken
