@@ -181,6 +181,27 @@ def test_the_polling_thread_starts_only_with_a_condition_or_a_timer(events, fast
     wait_for(lambda: polling_threads() == [])
 
 
+def test_the_polling_thread_pauses_without_time_sleep_and_ends_at_once_on_stop(events, monkeypatch):
+    # Some tests of the bricks replace time.sleep for the whole process: the polling must not depend on it
+    sleeps = []
+    monkeypatch.setattr(app_events.time, "sleep", sleeps.append)
+    monkeypatch.setattr(app_events, "POLL_INTERVAL", 5.0)
+    polled = threading.Event()
+
+    def condition():
+        polled.set()
+        return False
+
+    events.on_condition(condition, lambda: None)
+    events.start()
+    assert polled.wait(1.0), "the condition was not polled"
+    (thread,) = polling_threads()
+    events.stop()
+    thread.join(1.0)
+    assert not thread.is_alive(), "the thread waited for the end of its pause"
+    assert sleeps == []
+
+
 def test_on_start_after_the_start_warns_and_does_not_run(events, monkeypatch):
     warnings = []
     monkeypatch.setattr(app_events.logger, "warning", warnings.append)
