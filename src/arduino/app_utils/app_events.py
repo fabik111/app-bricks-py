@@ -32,7 +32,8 @@ class AppEvents:
         self._watchers: list[tuple[Callable[[], bool], Handler]] = []  # (trigger, handler), the trigger is polled
         self._receivers: dict[str, list[Handler]] = {}
         self._timer_start = time.monotonic()
-        self._running = threading.Event()
+        self._stopped = threading.Event()  # Set while the app does not run
+        self._stopped.set()
         self._watching = False  # True once the polling thread of this start exists
         self._lock = threading.Lock()
 
@@ -40,8 +41,7 @@ class AppEvents:
         """Runs the app start functions and starts to poll the conditions."""
         with self._lock:
             # A new flag at each start, so that the polling thread of an earlier start ends
-            self._running = threading.Event()
-            self._running.set()
+            self._stopped = threading.Event()
             self._watching = False
         self._timer_start = time.monotonic()
         for handler in self._starts:
@@ -51,13 +51,13 @@ class AppEvents:
     def _watch_if_needed(self) -> None:
         """Starts the polling thread once the app runs and has a condition to poll, so an app without one has no such thread."""
         with self._lock:
-            if self._running.is_set() and self._watchers and not self._watching:
+            if not self._stopped.is_set() and self._watchers and not self._watching:
                 self._watching = True
-                threading.Thread(target=self._watch, args=(self._running,), name="app-events", daemon=True).start()
+                threading.Thread(target=self._watch, args=(self._stopped,), name="app-events", daemon=True).start()
 
     def stop(self) -> None:
         """Stops polling the conditions."""
-        self._running.clear()
+        self._stopped.set()
 
     def _add[T](self, items: list[T], item: T) -> None:
         if not self._ignore():
@@ -74,7 +74,7 @@ class AppEvents:
     def on_start(self, handler: Handler) -> Handler:
         if self._ignore():
             return handler
-        if self._running.is_set():
+        if not self._stopped.is_set():
             logger.warning(f"on_start was called after the app started: {getattr(handler, '__name__', 'the function')} will not run")
             return handler
         self._starts.append(handler)
@@ -120,15 +120,16 @@ class AppEvents:
     def reset_timer(self) -> None:
         self._timer_start = time.monotonic()
 
-    def _watch(self, running: threading.Event) -> None:
+    def _watch(self, stopped: threading.Event) -> None:
         """Polls the triggers and runs a handler each time its trigger fires, unless it is still running."""
         threads: dict[int, threading.Thread] = {}
-        while running.is_set():
+        while not stopped.is_set():
             # A copy at each round, so that a trigger registered while the app runs is polled too
             for i, (trigger, handler) in enumerate(list(self._watchers)):
                 if trigger() and not (i in threads and threads[i].is_alive()):
                     threads[i] = _spawn(handler)
-            time.sleep(POLL_INTERVAL)
+            # The pause is a wait on the stop flag, so the thread ends at once when the app stops
+            stopped.wait(POLL_INTERVAL)
 
 
 def _registration(add: Callable[[Handler], None], handler: Handler | None) -> Decorator:
