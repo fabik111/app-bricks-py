@@ -19,6 +19,12 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 | `tests/` | Node tests: each `fixtures/<name>.workspace.json` must generate `fixtures/<name>.expected.py`, and the declarations, the generators and the palette must be consistent. |
 | `tools/` | `declarations.mjs` scans the library for `blocks.yaml` files, `serve.mjs` serves the editor and `/api/blocks`. |
 
+## Values of an event
+
+An event block can give values to its stack, such as the text of a code, see "Values of an event" in `docs/BLOCKS.md`. Each value is a small block inside the event block. Drag it into the stack: the editor puts a new one in its place. The function of the stack then takes the values as parameters. A value outside a stack of its event is disabled, with a warning. The code is in `src/values.js`.
+
+No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", are in the Sensors category.
+
 ## Run it
 
 ```sh

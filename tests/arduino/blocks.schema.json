@@ -160,6 +160,13 @@
           },
           "description": "The arguments, by the name the message and the template use."
         },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "description": "Event only: the values that the event gives to its stack, in the order in which the brick gives them."
+        },
         "additional_imports": {
           "type": "array",
           "items": {
@@ -216,6 +223,22 @@
             "not": {
               "required": [
                 "output"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "event"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "values"
               ]
             }
           }
@@ -421,6 +444,32 @@
           }
         }
       ]
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "description": "The name that the message uses. The parameter of the generated function is this name in lowercase."
+        },
+        "output": {
+          "enum": [
+            "number",
+            "text",
+            "any"
+          ],
+          "description": "What the value is. Default number."
+        },
+        "label": {
+          "type": "string",
+          "description": "The text on the block of the value. Default: the name in lowercase."
+        }
+      }
     }
   }
 }

@@ -125,9 +125,9 @@ export function installProgram(Blockly, python) {
       return this.globals(event) + (codes.length ? codes.join('') : 'pass\n');
     },
     /** Records the stack of an event: a function under the decorator that registers it. */
-    decoratedStack(event, base, decorator) {
+    decoratedStack(event, base, decorator, parameters = []) {
       const name = this.stackName(base);
-      this.ctx.stacks.push({kind: 'decorated', name, code: `${decorator}\ndef ${name}():\n${this.indent(this.functionBody(event))}`});
+      this.ctx.stacks.push({kind: 'decorated', name, code: `${decorator}\ndef ${name}(${parameters.join(', ')}):\n${this.indent(this.functionBody(event))}`});
     },
   };
 }

@@ -78,6 +78,7 @@ The key of a block is its type, in lowercase with underscores, such as `sound_be
 | `inline` | no | `true` keeps the sockets on one line. |
 | `additional_imports` | no | Module names or import lines that this block needs. |
 | `output` | no | For an expression only: what it returns, `number`, `text` or `any`. The default is `number`. |
+| `values` | no | For an event only: the values that the event gives to its stack, see [Values of an event](#values-of-an-event). |
 
 | Kind | Shape | Template |
 |---|---|---|
@@ -190,9 +191,40 @@ The method of the brick must work as a decorator, and it must accept several fun
 
 A stack can run for long, or never end. If the method of the brick can wait for its functions, the block must ask it not to wait, as `wait=False` does here. Otherwise a stack with an endless loop pauses the brick for good.
 
-In the generated app, the function of an event takes no values, also when the event of the brick has some. To give the user a value of the event, such as the object that was detected, declare an `expression` block that reads the last value from the brick.
-
 A brick declares only the events of its own device. The framework declares the events that every app has: "when app starts", "when timer", "when condition" and "when I receive". To run a stack on a reading of a brick, the user puts a `boolean` block of the brick in "when condition".
+
+### Values of an event
+
+An event can give values to its stack, such as the text of a code that the camera saw. Declare them in `values`, a list, in the order in which the brick gives them. This block is an example, it is not in the library:
+
+```yaml
+blocks:
+  code_scanner_when_detected:
+    kind: event
+    message: "when I see a code %CODE"
+    values:
+      - {name: CODE, output: text}
+    python: "@{{code_scanner}}.on_detect"
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | yes | The name of the value, in uppercase. The label places it with `%NAME`, as it places an argument. |
+| `output` | no | What the value is: `number`, `text` or `any`. The default is `number`. |
+| `label` | no | The text on the block of the value. The default is the name in lowercase. |
+
+The editor shows each value as a small block inside the event block. The user drags it into the stack, and the function of the stack takes every value as a parameter, with its name in lowercase:
+
+```python
+@code_scanner.on_detect
+def code_scanner_when_detected(code):
+    if code == "open":
+        ...
+```
+
+A stack that uses no value becomes a function without parameters. So the method of the brick must accept a function that takes every value, and a function that takes none. An event made with `brick.event(values=[...])` accepts both.
+
+A value is what the event found. What decides when the stack runs, such as a label or a threshold, is an argument of the block, and goes in the decorator.
 
 ## The framework file
 
@@ -210,8 +242,8 @@ task test:bricks -- tests/arduino/test_blocks_declarations.py
 
 The test validates each file, and the framework file, against the schema. It also checks the rules that a schema cannot express:
 
-- The label of a block and its `args` have the same names.
-- A template uses only the arguments of its block and the instances of its file.
+- The label of a block names its `args` and its `values`, and nothing else.
+- A template uses only the arguments of its block and the instances of its file. It does not use a value.
 - An argument that is not required is passed by keyword, after the positional arguments.
 - A block type and an instance name are declared once in the library.
 - Every instance is used by a block.

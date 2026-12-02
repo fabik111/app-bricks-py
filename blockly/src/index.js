@@ -41,3 +41,4 @@ export function install(Blockly, python, declarations = []) {
 }
 
 export {generateProgram};
+export {fillValueSlots} from './values.js';
