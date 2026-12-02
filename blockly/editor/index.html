@@ -112,7 +112,7 @@ SPDX-License-Identifier: MPL-2.0
 <script src="/node_modules/blockly/python_compressed.js"></script>
 
 <script type="module">
-  import {install, generateProgram} from '../src/index.js';
+  import {install, generateProgram, fillValueSlots} from '../src/index.js';
 
   // The brick blocks are declared in each brick's blocks.yaml, discovered by the server
   let declarations = [];
@@ -164,6 +164,7 @@ SPDX-License-Identifier: MPL-2.0
     try {
       workspace.clear();
       Blockly.serialization.workspaces.load(state, workspace);
+      fillValueSlots(Blockly, workspace);
     } finally {
       Blockly.Events.enable();
     }
@@ -200,6 +201,16 @@ SPDX-License-Identifier: MPL-2.0
 
   workspace.addChangeListener((event) => {
     if (event.isUiEvent) return;
+    // A value dragged out of its event block gets a new one in its place, in the same undo step
+    if (event.recordUndo && !workspace.isDragging()) {
+      const group = Blockly.Events.getGroup();
+      Blockly.Events.setGroup(event.group);
+      try {
+        fillValueSlots(Blockly, workspace);
+      } finally {
+        Blockly.Events.setGroup(group);
+      }
+    }
     refresh();
   });
 

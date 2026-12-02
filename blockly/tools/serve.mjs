@@ -11,7 +11,7 @@ import {createServer} from 'node:http';
 import {join, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {loadDeclarations} from './declarations.mjs';
+import {loadDeclarations, loadDemoDeclarations} from './declarations.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url)).replace(/[\\/]$/, '');
 const PORT = Number(process.env.PORT) || 8765;
@@ -64,7 +64,7 @@ const server = createServer((req, res) => {
   // The block declarations, scanned from the bricks on every request so a new brick shows up at once
   if (pathname === '/api/blocks') {
     try {
-      return send(res, 200, JSON.stringify(loadDeclarations()), TYPES['.json']);
+      return send(res, 200, JSON.stringify([...loadDeclarations(), ...loadDemoDeclarations()]), TYPES['.json']);
     } catch (error) {
       return send(res, 500, `Cannot load the block declarations: ${error.message}`);
     }

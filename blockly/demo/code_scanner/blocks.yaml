@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# A brick that does not exist: it is here only to try events with values in the test editor, until a brick of the library has one.
+version: 1
+instances:
+  code_scanner:
+    class: CodeScanner
+  vision:
+    class: Vision
+category: Sensors
+blocks:
+  code_scanner_when_detected:
+    kind: event
+    message: "when I see a code %CODE"
+    tooltip: Run the stack when the camera sees a QR code or a barcode.
+    values:
+      - {name: CODE, output: text}
+    python: "@{{code_scanner}}.on_detect"
+  vision_when_detected:
+    kind: event
+    message: "when I see %LABEL with %CONFIDENCE at %X %Y"
+    inline: true
+    tooltip: Run the stack when the camera sees the object.
+    args:
+      LABEL: {kind: text, value: person}
+    values:
+      - {name: CONFIDENCE}
+      - {name: X}
+      - {name: Y}
+    python: "@{{vision}}.on_detect({{LABEL}})"

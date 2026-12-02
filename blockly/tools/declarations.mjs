@@ -29,6 +29,15 @@ export function loadDeclarations(sourceRoot = SOURCE_ROOT) {
   }));
 }
 
+/** The declarations of the demo bricks, which only the test editor loads. They are not in the library. */
+export function loadDemoDeclarations(demoRoot = join(REPO_ROOT, 'blockly', 'demo')) {
+  return findFiles(demoRoot, 'blocks.yaml').map((file) => ({
+    module: `demo.${relative(demoRoot, dirname(file)).split(sep).join('.')}`,
+    source: file,
+    ...read(file),
+  }));
+}
+
 function findFiles(dir, name) {
   const found = [];
   for (const entry of readdirSync(dir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {

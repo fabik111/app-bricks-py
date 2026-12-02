@@ -56,6 +56,8 @@ const EDITOR_CATEGORIES = [
     block('logic_compare', {A: number(0), B: number(50)}, {fields: {OP: 'GT'}}),
     block('logic_compare', {A: number(0), B: number(50)}, {fields: {OP: 'LT'}}),
     block('logic_compare', {A: number(0), B: number(50)}, {fields: {OP: 'EQ'}}),
+    // Blockly refuses a text on one side and a number on the other, so texts have their own comparison
+    block('logic_compare', {A: text('apple'), B: text('apple')}, {fields: {OP: 'EQ'}}),
     block('operator_is_between', {VALUE: number(0), LOW: number(-10), HIGH: number(10)}),
     block('logic_operation', {}, {fields: {OP: 'AND'}}),
     block('logic_operation', {}, {fields: {OP: 'OR'}}),

@@ -35,12 +35,14 @@
 //         CITY: {kind: string, value: Turin}   a text socket; the value is the shadow block and the fallback
 //         TEXT: {kind: text, value: hello}     a text field
 //       python: "{{motor}}.run({{PORT}}, {{DIRECTION}}, {{VALUE}}, {{UNIT}})"
+//       values: [{name: CODE, output: text}]   for an event only: the values it gives to its stack, see values.js
 //       additional_imports: [time]     optional, for this block only
 
 import {FIELD_TYPE as MULTIPLE_DROPDOWN, normalise} from './fields/multiple_dropdown.js';
 import {loopStack} from './generators/events.js';
 import {EVENT_TYPES} from './program.js';
 import {colourOf} from './toolbox.js';
+import {eventValues, installValues, stackParameters} from './values.js';
 
 const ATOMIC_EXPRESSION = /^[\w.]+(\(.*\))?$/;
 const ARGUMENT_KINDS = ['dropdown', 'number', 'boolean', 'string', 'text'];
@@ -58,6 +60,8 @@ export function installDeclared(Blockly, python, declarations) {
     const instances = parseInstances(declaration);
     for (const [type, spec] of Object.entries(declaration.blocks || {})) {
       const args = Object.fromEntries(Object.entries(spec.args || {}).map(([name, arg]) => [name, argument(type, name, arg)]));
+      // The values that an event gives to its stack, see values.js
+      const values = eventValues(type, spec, OUTPUT_CHECKS);
       if (spec.output !== undefined && (spec.kind !== 'expression' || !(spec.output in OUTPUT_CHECKS))) throw new Error(`${type}: output is number, text or any, on an expression only`);
       // The python of an event is the decorator line of its function, any other python is not a decorator
       const template = spec.python;
@@ -68,15 +72,16 @@ export function installDeclared(Blockly, python, declarations) {
       }
       // The colour comes from the palette of the editor, by category
       const name = spec.category || declaration.category;
-      const {definition, order} = blockDefinition(type, spec, args, colourOf(name));
+      const {definition, order} = blockDefinition(type, spec, args, values, colourOf(name));
       Blockly.common.defineBlocksWithJsonArray([definition]);
+      installValues(Blockly, python, type, spec.message.replace(/%[A-Z_][A-Z0-9_]*/g, '').replace(/\s+/g, ' ').trim(), values, colourOf(name));
       const render = blockGenerator(spec, args, instances, declaration, Order);
       gen.forBlock[type] = spec.kind === 'event' ? eventGenerator(type, render) : render;
       if (spec.kind === 'event') EVENT_TYPES.add(type);
       if (instancesOf(spec, instances).some((instance) => !instance.static)) gen.arduino.usesInstance.add(type);
 
       if (!categories.has(name)) categories.set(name, {colour: colourOf(name), entries: []});
-      categories.get(name).entries.push(toolboxEntry(type, args, order));
+      categories.get(name).entries.push(toolboxEntry(type, args, values, order));
     }
   }
   return categories;
@@ -199,15 +204,17 @@ export function withoutArguments(template, names) {
 }
 
 /** The Blockly JSON definition and the argument names in message order. */
-function blockDefinition(type, spec, args, colour) {
+function blockDefinition(type, spec, args, values, colour) {
   const order = [];
   const message0 = spec.message.replace(/%(%|[A-Z_][A-Z0-9_]*)/g, (match, name) => {
     if (name === '%') return '%%';
-    if (!(name in args)) throw new Error(`${type}: message uses %${name} but args has no ${name}`);
+    if (!(name in args) && !(name in values)) throw new Error(`${type}: message uses %${name} but neither args nor values has ${name}`);
     order.push(name);
     return `%${order.length}`;
   });
-  const definition = {type, message0, args0: order.map((name) => argDefinition(name, args[name])), colour};
+  // The place of a value on an event block takes only the block of that value
+  const input = (name) => (name in values ? {type: 'input_value', name, check: values[name].slot} : argDefinition(name, args[name]));
+  const definition = {type, message0, args0: order.map(input), colour};
   if (spec.tooltip) definition.tooltip = spec.tooltip;
   if (spec.inline) definition.inputsInline = true;
   if (spec.kind === 'expression') definition.output = OUTPUT_CHECKS[spec.output || 'number'];
@@ -273,17 +280,22 @@ function eventGenerator(type, renderTemplate) {
     // The app start event can become setup code and loop(), see generators/events.js
     if (type === generator.arduino.shell.start_event && loopStack(block, generator)) return '';
     const [decorator] = renderTemplate(block, generator);
-    // The function is named after the block type
-    generator.arduino.decoratedStack(block, type, decorator);
+    // The function is named after the block type, and takes the values of the event when the stack uses one
+    generator.arduino.decoratedStack(block, type, decorator, stackParameters(block));
     return '';
   };
 }
 
 /** The palette entry: the block with its number sockets filled and each dropdown on its default. */
-function toolboxEntry(type, args, order) {
+function toolboxEntry(type, args, values, order) {
   const inputs = {};
   const fields = {};
   for (const name of order) {
+    // A value of an event is already in its place on the event block
+    if (name in values) {
+      inputs[name] = {block: {type: values[name].type}};
+      continue;
+    }
     const arg = args[name];
     // A required number is a shadow, which cannot be removed; one that is not required is a block that can
     const number = {type: 'math_number', fields: {NUM: arg.value}};

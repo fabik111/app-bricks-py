@@ -95,15 +95,68 @@ def test_declaration_follows_the_schema(file):
     assert not errors, "\n".join(f"{'/'.join(map(str, e.absolute_path))}: {e.message}" for e in errors)
 
 
+def naming_problem(declaration: dict, block_type: str, block: dict) -> str | None:
+    """Why the label or the template of a block names something wrong, or None."""
+    arguments = set(block.get("args", {}))
+    values = [value["name"] for value in block.get("values", [])]
+    shared = sorted(arguments.intersection(values))
+    if shared or len(set(values)) != len(values):
+        return f"{block_type}: a value must have a name of its own, not the name of an argument or of another value"
+    in_label = {name for name in LABEL_ARGUMENT.findall(block["message"]) if name != "%"}
+    if in_label != arguments.union(values):
+        return f"{block_type}: the message names {sorted(in_label)}, args and values declare {sorted(arguments.union(values))}"
+    # A value is not in the template: the brick gives it to the function of the stack
+    unknown = set(PLACEHOLDER.findall(block["python"])) - arguments - instances(declaration)
+    if unknown:
+        return f"{block_type}: the template uses {sorted(unknown)}, which is neither an argument nor an instance of the file"
+    return None
+
+
 @pytest.mark.parametrize("file", FILES, ids=name_of)
 def test_labels_and_templates_name_their_arguments(file):
     declaration = DECLARATIONS[file]
     for block_type, block in declaration["blocks"].items():
-        arguments = set(block.get("args", {}))
-        in_label = {name for name in LABEL_ARGUMENT.findall(block["message"]) if name != "%"}
-        assert in_label == arguments, f"{block_type}: the message names {sorted(in_label)}, args declares {sorted(arguments)}"
-        unknown = set(PLACEHOLDER.findall(block["python"])) - arguments - instances(declaration)
-        assert not unknown, f"{block_type}: the template uses {sorted(unknown)}, which is neither an argument nor an instance of the file"
+        assert naming_problem(declaration, block_type, block) is None
+
+
+EVENT_WITH_VALUES = """
+version: 1
+instances:
+  code_scanner:
+    class: CodeScanner
+category: Sensors
+blocks:
+  code_scanner_when_detected:
+    kind: event
+    message: "when I see a code %CODE"
+    values:
+      - {name: CODE, output: text}
+    python: "@{{code_scanner}}.on_detect"
+"""
+
+
+def test_an_event_can_declare_the_values_that_it_gives_to_its_stack():
+    """No brick of the library has an event with values yet, so the rules are checked on an example."""
+    declaration = yaml.safe_load(EVENT_WITH_VALUES)
+    block = declaration["blocks"]["code_scanner_when_detected"]
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+    assert not list(validator.iter_errors(declaration))
+    assert naming_problem(declaration, "code_scanner_when_detected", block) is None
+
+    block["kind"], block["python"] = "statement", "{{code_scanner}}.scan()"
+    assert list(validator.iter_errors(declaration)), "only an event can have values"
+    block["kind"], block["python"] = "event", "@{{code_scanner}}.on_detect"
+
+    block["message"] = "when I see a code"
+    assert "the message names" in naming_problem(declaration, "code_scanner_when_detected", block)
+    block["message"] = "when I see a code %CODE"
+
+    block["python"] = "@{{code_scanner}}.on_detect({{CODE}})"
+    assert "the template uses" in naming_problem(declaration, "code_scanner_when_detected", block)
+    block["python"] = "@{{code_scanner}}.on_detect"
+
+    block["args"] = {"CODE": {"kind": "text"}}
+    assert "a name of its own" in naming_problem(declaration, "code_scanner_when_detected", block)
 
 
 @pytest.mark.parametrize("file", FILES, ids=name_of)
