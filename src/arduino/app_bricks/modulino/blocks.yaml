@@ -1,0 +1,41 @@
+# Blocks of the Modulino brick for the Arduino blocks editor.
+# One instance of each Modulino kind: a block names the Modulino by its kind only.
+version: 1
+instances:
+  modulino_distance:
+    class: ModulinoDistance
+category: Modulino
+
+anchors:
+  units: &units [[cm, cm], [in, inches]]
+
+blocks:
+  modulino_distance_distance:
+    kind: expression
+    message: "Modulino Distance in %UNIT"
+    tooltip: How far the nearest object is from the Modulino Distance. Not a number when nothing is in range.
+    args:
+      UNIT: {kind: dropdown, options: *units}
+    python: "{{modulino_distance}}.get_distance({{UNIT}})"
+  modulino_distance_is:
+    kind: boolean
+    message: "Modulino Distance is %COMPARATOR %VALUE %UNIT ?"
+    tooltip: Compares the distance of the nearest object with a value. False when nothing is in range.
+    args:
+      # The third element is the Python emitted, the comparison operator, not the quoted value
+      COMPARATOR: {kind: dropdown, options: [[closer than, "<", "<"], [farther than, ">", ">"], [exactly at, "=", "=="]]}
+      VALUE: {kind: number, value: 20}
+      UNIT: {kind: dropdown, options: *units}
+    python: "{{modulino_distance}}.get_distance({{UNIT}}) {{COMPARATOR}} {{VALUE}}"
+  modulino_distance_when:
+    kind: event
+    message: "when Modulino Distance is %COMPARATOR %VALUE %UNIT"
+    tooltip: >-
+      Runs the blocks below when something comes closer than the value, or goes farther than it.
+      One value for closer than and one for farther than, which must not be below the closer one.
+    args:
+      # The third element is the Python emitted, the decorator method of the brick
+      COMPARATOR: {kind: dropdown, options: [[closer than, closer, on_closer_than], [farther than, farther, on_farther_than]]}
+      VALUE: {kind: number, value: 20}
+      UNIT: {kind: dropdown, options: *units}
+    python: "@{{modulino_distance}}.{{COMPARATOR}}({{VALUE}}, {{UNIT}})"

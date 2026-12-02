@@ -7,9 +7,10 @@ import queue
 import threading
 import time
 from collections.abc import Callable, Sequence
-from typing import Any, NamedTuple, override
+from typing import Any, Literal, NamedTuple, override
 
 from arduino.app_utils import AppError, Bridge, Logger, brick
+from arduino.app_utils.app_events import Decorator, Handler, _spawn
 from arduino.app_utils.ledmatrix import MODULINO_MATRIX, Frame, FrameDesigner
 
 _CONNECT_HINT = (
@@ -123,6 +124,37 @@ class _CallbackWorker:
                 self._handler(*args)
             except Exception:
                 logger.exception(f"modulino {self._name}: the callback raised an exception")
+
+
+class _Event:
+    """A function registered with an event decorator of a Modulino, such as `ModulinoDistance.on_closer_than`.
+
+    It runs as the events of App do: in a thread of its own, with an exception logged and `App.stop()` ending it
+    quietly, and not again while it still runs (the event is then skipped). `fire()` is called by the callback
+    worker of the Modulino, one notification at a time, so it never waits for the function.
+    """
+
+    def __init__(self, handler: Handler) -> None:
+        self.handler = handler
+        self._thread: threading.Thread | None = None
+
+    def fire(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._thread = _spawn(self.handler)
+
+
+def _event_registration(add: Callable[[Handler], None], handler: Handler | None) -> Decorator:
+    """Registers the handler when it is given, and returns the decorator that registers one, as the events of App do."""
+
+    def register(fn: Handler) -> Handler:
+        _check_callable(fn)
+        add(fn)
+        return fn
+
+    if handler is not None:
+        register(handler)
+    return register
 
 
 class RGBColor(NamedTuple):
@@ -709,6 +741,20 @@ class ModulinoKnob(Modulino):
         self._call("set start position", "setStartPosition", position)
 
 
+type DistanceUnit = Literal["mm", "cm", "inches"]
+
+_MM_PER_UNIT: dict[str, float] = {"mm": 1, "cm": 10, "inches": 25.4}
+
+
+def _mm_per(unit: object) -> float:
+    """The millimeters in one `unit`. Raise TypeError if it is not a string, ValueError if it is not a unit."""
+    if not isinstance(unit, str):
+        raise TypeError(f"unit must be a string, got {type(unit).__name__}")
+    if unit not in _MM_PER_UNIT:
+        raise ValueError(f"unit must be one of {', '.join(_MM_PER_UNIT)}, got {unit!r}")
+    return _MM_PER_UNIT[unit]
+
+
 class ModulinoDistance(Modulino):
     """Class to handle a Modulino Distance (time-of-flight sensor, I2C address 0x29).
 
@@ -723,6 +769,9 @@ class ModulinoDistance(Modulino):
     NEAR = 1
     """Proximity state: an object is closer than the threshold."""
 
+    EVENT_HYSTERESIS_MM = 20
+    """The hysteresis of the events when only one of `on_closer_than` and `on_farther_than` is used."""
+
     def __init__(self, hub_port: ModulinoHubPort | None = None) -> None:
         """Initialize the ModulinoDistance.
 
@@ -733,18 +782,159 @@ class ModulinoDistance(Modulino):
             TypeError: If `hub_port` is not a ModulinoHubPort.
             ModulinoError: If the board can't create the Modulino.
         """
+        # The events share the one threshold of the board: "closer than" is the threshold, "farther than" sets the hysteresis
+        self._events_lock = threading.Lock()
+        self._closer_mm: int | None = None
+        self._farther_mm: int | None = None
+        self._closer_events: list[_Event] = []
+        self._farther_events: list[_Event] = []
+        self._has_callback = False  # set_threshold_callback is in use, the events can't be
         super().__init__(self.I2C_ADDRESS, hub_port)
 
-    def get_distance(self) -> float:
+    @override
+    def stop(self) -> None:
+        with self._events_lock:
+            self._forget_events()
+        super().stop()
+
+    def get_distance(self, unit: DistanceUnit = "mm") -> float:
         """Get the last measured distance.
 
+        Args:
+            unit (str, optional): "mm", "cm" or "inches". Defaults to "mm".
+
         Returns:
-            float: The distance in millimeters, NaN if the measure is not valid (e.g. nothing in range).
+            float: The distance in the unit (inches rounded to 2 decimals), NaN if the measure is not valid
+                (e.g. nothing in range).
 
         Raises:
+            TypeError: If `unit` is not a string.
+            ValueError: If `unit` is not one of "mm", "cm" and "inches".
             ModulinoError: If the board can't read the distance.
         """
-        return self._call("get distance", "getDistance")
+        mm_per_unit = _mm_per(unit)
+        distance_mm = self._call("get distance", "getDistance")
+        if unit == "mm":
+            return distance_mm
+        distance = distance_mm / mm_per_unit
+        return round(distance, 2) if unit == "inches" else distance
+
+    def on_closer_than(self, value: float, unit: DistanceUnit = "mm", handler: Handler | None = None) -> Decorator:
+        """Run a function each time an object comes closer than the value.
+
+        Use it as a decorator, `@distance.on_closer_than(20, "cm")`, or as a call, `distance.on_closer_than(20, "cm", handler)`.
+
+        The value is the threshold of the board, which checks every measure, so the app doesn't poll the sensor.
+        The function runs again only after the object went away, past the value of `on_farther_than` or, without
+        one, past this value plus `EVENT_HYSTERESIS_MM`. An object already near when the function is registered
+        runs it too. Several functions can use the same value: a Modulino Distance has one threshold, so a
+        different value raises `ValueError`.
+
+        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+
+        Args:
+            value (float): The distance in the unit, at least 1 mm.
+            unit (str, optional): "mm", "cm" or "inches". Defaults to "mm".
+            handler (callable, optional): The function to run, without arguments. Without it, use the result as a decorator.
+
+        Returns:
+            Callable: The decorator that registers a function.
+
+        Raises:
+            TypeError: If `value` is not a number, `unit` is not a string or the function is not callable.
+            ValueError: If `value` is below 1 mm, another value is already used, or it is above the value of `on_farther_than`.
+            RuntimeError: If `set_threshold_callback` is in use.
+            ModulinoError: If the board can't set the threshold or start the notifications.
+        """
+        closer_mm = self._event_mm(value, unit)
+        return _event_registration(lambda fn: self._add_event(fn, closer_mm=closer_mm), handler)
+
+    def on_farther_than(self, value: float, unit: DistanceUnit = "mm", handler: Handler | None = None) -> Decorator:
+        """Run a function each time an object that was near goes farther than the value, or out of range.
+
+        Use it as a decorator, `@distance.on_farther_than(30, "cm")`, or as a call, `distance.on_farther_than(30, "cm", handler)`.
+
+        With `on_closer_than`, the value sets the hysteresis of the board: this value minus the one of `on_closer_than`.
+        Without it, the threshold is this value minus `EVENT_HYSTERESIS_MM`, so an object must come closer than that
+        before the function can run again. Nothing near counts as far, so the function doesn't run when the
+        app starts with nothing near. Several functions can use the same value, a different value raises `ValueError`.
+
+        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+
+        Args:
+            value (float): The distance in the unit, at least 1 mm.
+            unit (str, optional): "mm", "cm" or "inches". Defaults to "mm".
+            handler (callable, optional): The function to run, without arguments. Without it, use the result as a decorator.
+
+        Returns:
+            Callable: The decorator that registers a function.
+
+        Raises:
+            TypeError: If `value` is not a number, `unit` is not a string or the function is not callable.
+            ValueError: If `value` is below 1 mm, another value is already used, or it is below the value of `on_closer_than`.
+            RuntimeError: If `set_threshold_callback` is in use.
+            ModulinoError: If the board can't set the threshold or start the notifications.
+        """
+        farther_mm = self._event_mm(value, unit)
+        return _event_registration(lambda fn: self._add_event(fn, farther_mm=farther_mm), handler)
+
+    def _event_mm(self, value: object, unit: object) -> int:
+        """The value of an event in millimeters, checked."""
+        _check_number("value", value)
+        mm = round(value * _mm_per(unit))  # type: ignore[operator] checked by _check_number
+        if not 1 <= mm <= 32767:
+            raise ValueError(f"value must be between 1 mm and 32767 mm, got {value} {unit}")
+        return mm
+
+    def _event_threshold(self, closer_mm: int | None, farther_mm: int | None) -> tuple[int, int]:
+        """The threshold and the hysteresis of the board for the values of the events."""
+        if farther_mm is None:
+            assert closer_mm is not None
+            threshold, hysteresis = closer_mm, self.EVENT_HYSTERESIS_MM
+        elif closer_mm is None:
+            threshold = max(1, farther_mm - self.EVENT_HYSTERESIS_MM)
+            hysteresis = farther_mm - threshold
+        else:
+            if farther_mm < closer_mm:
+                raise ValueError(f"the value of on_farther_than ({farther_mm} mm) must be at least the one of on_closer_than ({closer_mm} mm)")
+            threshold, hysteresis = closer_mm, farther_mm - closer_mm
+        if threshold + hysteresis > 32767:
+            raise ValueError(f"the value of on_closer_than plus {self.EVENT_HYSTERESIS_MM} mm must be at most 32767 mm, got {threshold} mm")
+        return threshold, hysteresis
+
+    def _add_event(self, handler: Handler, closer_mm: int | None = None, farther_mm: int | None = None) -> None:
+        """Register the function of an event: one of `closer_mm` and `farther_mm` is given."""
+        events = self._closer_events if closer_mm is not None else self._farther_events
+        with self._events_lock:
+            if self._has_callback:
+                raise RuntimeError(f"modulino {self.name}: on_closer_than and on_farther_than can't be used with set_threshold_callback")
+            for name, given, used in (("on_closer_than", closer_mm, self._closer_mm), ("on_farther_than", farther_mm, self._farther_mm)):
+                if given is not None and used is not None and given != used:
+                    raise ValueError(f"a Modulino Distance has one value for {name}: {used} mm is already used, got {given} mm")
+            closer_mm = closer_mm if closer_mm is not None else self._closer_mm
+            farther_mm = farther_mm if farther_mm is not None else self._farther_mm
+            threshold, hysteresis = self._event_threshold(closer_mm, farther_mm)
+            subscribed = bool(self._closer_events or self._farther_events)
+            # Sent at each registration, as the threshold can change: the board restarts from FAR
+            self._command("set threshold", "setThreshold", threshold, hysteresis)
+            if not subscribed:
+                self._subscribe("start the events", self._fire_events, 20)  # the sensor measures every 20 ms
+            self._closer_mm, self._farther_mm = closer_mm, farther_mm
+            events.append(_Event(handler))
+
+    def _fire_events(self, state: int, _distance_mm: int, _unused: int) -> None:
+        """Run the functions of the new state, on the callback worker."""
+        with self._events_lock:
+            events = list(self._closer_events if state == self.NEAR else self._farther_events)
+        for event in events:
+            event.fire()
+
+    def _forget_events(self) -> None:
+        """Forget the functions of the events and the callback, with the events lock held."""
+        self._closer_events.clear()
+        self._farther_events.clear()
+        self._closer_mm = self._farther_mm = None
+        self._has_callback = False
 
     def set_threshold_callback(self, threshold_mm: int, callback: Callable[[int, int], object], hysteresis_mm: int = 20) -> None:
         """Call a callback when an object enters or leaves the zone closer than a threshold.
@@ -772,6 +962,7 @@ class ModulinoDistance(Modulino):
         Raises:
             TypeError: If `threshold_mm` or `hysteresis_mm` is not an integer, or `callback` is not callable.
             ValueError: If `threshold_mm` is not positive, `hysteresis_mm` is negative or their sum is above 32767.
+            RuntimeError: If `on_closer_than` or `on_farther_than` is in use.
             ModulinoError: If the board can't set the threshold or start the notifications.
         """
         _check_int("threshold_mm", threshold_mm, 1)
@@ -779,20 +970,26 @@ class ModulinoDistance(Modulino):
         if threshold_mm + hysteresis_mm > 32767:
             raise ValueError(f"threshold_mm + hysteresis_mm must be at most 32767, got {threshold_mm + hysteresis_mm}")
         _check_callable(callback)
-        self._command("set threshold", "setThreshold", threshold_mm, hysteresis_mm)
 
         # The MCU notifies 3 integers, the third is unused
         def handler(state: int, distance_mm: int, _unused: int) -> None:
             callback(state, distance_mm)
 
-        self._subscribe("set callback", handler, 20)  # the sensor measures every 20 ms
+        with self._events_lock:
+            if self._closer_events or self._farther_events:
+                raise RuntimeError(f"modulino {self.name}: set_threshold_callback can't be used with on_closer_than and on_farther_than")
+            self._command("set threshold", "setThreshold", threshold_mm, hysteresis_mm)
+            self._subscribe("set callback", handler, 20)  # the sensor measures every 20 ms
+            self._has_callback = True
 
     def remove_threshold_callback(self) -> None:
-        """Remove the threshold callback.
+        """Remove the threshold callback, or the functions of `on_closer_than` and `on_farther_than`.
 
         Raises:
             ModulinoError: If the board can't stop the notifications.
         """
+        with self._events_lock:
+            self._forget_events()
         self._unsubscribe("remove callback")
 
     def set_debounce(self, ms: int) -> None:
