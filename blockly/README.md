@@ -13,6 +13,7 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 | `src/blocks/`, `src/generators/` | The blocks that need logic beyond a template and their Python generators: control and operators, and the setup and `loop()` shape of the app start event. |
 | `src/declared.js` | Turns the `blocks.yaml` declarations found in the library into block definitions, generators and palette entries. |
 | `src/fields/multiple_dropdown.js` | A Blockly field plugin for the dropdowns declared with `multiple: true`: its value is a list, and its picker lays the options out in two columns with a MULTIPLE and an ALL button. |
+| `src/texts.js` | Checks the translations of the declared texts in every language, and gives the declarations with plain strings in the language of the user. |
 | `src/program.js` | Assembles the generated code into a complete `main.py`. |
 | `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in a fixed order. |
 | `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. |
@@ -23,7 +24,13 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 
 An event block can give values to its stack, such as the text of a code, see "Values of an event" in `docs/BLOCKS.md`. Each value is a small block inside the event block. Drag it into the stack: the editor puts a new one in its place. The function of the stack then takes the values as parameters. A value outside a stack of its event is disabled, with a warning. The code is in `src/values.js`.
 
-No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", are in the Sensors category.
+No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", and its "look" block are in the Sensors category.
+
+## Translations
+
+A text of a declaration can have translations, see "Translations" in `docs/BLOCKS.md`. The editor shows the brick blocks in the language of the browser, or in the one of the menu next to the buttons, which reloads the page with `?lang=`. The blocks of the editor and of Blockly stay in English here. The code is in `src/texts.js`.
+
+No brick of the library has translations yet. The demo brick has them in Italian and partly in German, so German shows the fallback to English.
 
 ## Run it
 

@@ -70,10 +70,10 @@ The key of a block is its type, in lowercase with underscores, such as `sound_be
 | Key | Required | Meaning |
 |---|---|---|
 | `kind` | yes | The shape of the block: `statement`, `expression`, `boolean` or `event`. |
-| `message` | yes | The label. `%NAME` marks the place of an argument and `%%` is a percent sign. |
+| `message` | yes | The label. `%NAME` marks the place of an argument and `%%` is a percent sign. It can have translations, see [Translations](#translations). |
 | `python` | yes | The template: one line of Python. |
 | `args` | no | The arguments, by name. The label and `args` must have the same names. |
-| `tooltip` | no | The help text of the block. |
+| `tooltip` | no | The help text of the block. It can have translations. |
 | `category` | no | A category for this block, in place of the category of the file. |
 | `inline` | no | `true` keeps the sockets on one line. |
 | `additional_imports` | no | Module names or import lines that this block needs. |
@@ -125,6 +125,8 @@ The meaning of `value` follows the kind:
 Add a third element when the Python must not be the quoted value: `[exactly at, "=", "=="]` generates `==`.
 
 Quote a label or a value that YAML can read as something else, such as `"on"` or `"%"`.
+
+A label can have translations: `[{en: forward, it: avanti}, forward]`. The value has one form.
 
 ### Several options
 
@@ -211,7 +213,7 @@ blocks:
 |---|---|---|
 | `name` | yes | The name of the value, in uppercase. The label places it with `%NAME`, as it places an argument. |
 | `output` | no | What the value is: `number`, `text` or `any`. The default is `number`. |
-| `label` | no | The text on the block of the value. The default is the name in lowercase. |
+| `label` | no | The text on the block of the value. The default is the name in lowercase. It can have translations. |
 
 The editor shows each value as a small block inside the event block. The user drags it into the stack, and the function of the stack takes every value as a parameter, with its name in lowercase:
 
@@ -225,6 +227,33 @@ def code_scanner_when_detected(code):
 A stack that uses no value becomes a function without parameters. So the method of the brick must accept a function that takes every value, and a function that takes none. An event made with `brick.event(values=[...])` accepts both.
 
 A value is what the event found. What decides when the stack runs, such as a label or a threshold, is an argument of the block, and goes in the decorator.
+
+## Translations
+
+A text that the user reads is a plain string, or its translations by language:
+
+```yaml
+message:
+  en: "move %DIRECTION for %VALUE %UNIT"
+  it: "muovi %DIRECTION per %VALUE %UNIT"
+  de: "fahre %VALUE %UNIT %DIRECTION"
+```
+
+These texts can have translations:
+
+- The `message` and the `tooltip` of a block.
+- The label of a dropdown option.
+- The `label` of a value of an event.
+
+The rest of a file has one form. The editor translates the categories that it has, and shows any other `category` as it is written. A default `value` is data, not a label. The `python` and the values of the options are the same in every language, so the generated app is the same too.
+
+The rules:
+
+- **Language tags.** A key is a language in two lowercase letters, such as `it`, with an optional region in uppercase, such as `pt-BR`. Use the language alone, unless two regions need different texts.
+- **English is required.** `en` is the text shown when a language is missing. A plain string is the English text.
+- **The text that is shown.** The editor takes the first that exists: the tag of the user, then its language alone, then `en`. For a user with `pt-BR`, the order is `pt-BR`, `pt`, `en`.
+- **Same arguments.** Each translation of a `message` names the same arguments. Their order can change, as in the German text above.
+- **Quotes.** Put the tag `no` in quotes, because YAML reads it as false.
 
 ## The framework file
 
@@ -242,7 +271,8 @@ task test:bricks -- tests/arduino/test_blocks_declarations.py
 
 The test validates each file, and the framework file, against the schema. It also checks the rules that a schema cannot express:
 
-- The label of a block names its `args` and its `values`, and nothing else.
+- The label of a block names its `args` and its `values`, and nothing else, in each of its translations.
+- A language tag is a text, not a word that YAML reads as true or false.
 - A template uses only the arguments of its block and the instances of its file. It does not use a value.
 - An argument that is not required is passed by keyword, after the positional arguments.
 - A block type and an instance name are declared once in the library.

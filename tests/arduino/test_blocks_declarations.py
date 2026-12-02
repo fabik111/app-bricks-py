@@ -6,8 +6,8 @@
 
 The schema, blocks.schema.json next to this file, checks the shape of a file. docs/BLOCKS.md describes the format.
 The other tests check what a schema cannot: the label and the template of a block name its own arguments or the
-instances of its file, an argument that is not required is passed by keyword, and the library as a whole declares
-each block type and each instance name once, and one framework file.
+instances of its file, in every language of the label, an argument that is not required is passed by keyword, and
+the library as a whole declares each block type and each instance name once, and one framework file.
 """
 
 import json
@@ -39,6 +39,33 @@ def name_of(file: Path) -> str:
 def instances(declaration: dict) -> set[str]:
     """The names of the instances of a file."""
     return set(declaration["instances"])
+
+
+def translations(text: object) -> dict[object, str]:
+    """The translations of a text by language. A plain string is the English text."""
+    return text if isinstance(text, dict) else {"en": str(text)}
+
+
+def texts(declaration: dict) -> list[tuple[str, object]]:
+    """Every text of a declaration that the user reads, with where it is."""
+    found: list[tuple[str, object]] = []
+    for block_type, block in declaration["blocks"].items():
+        found.append((f"{block_type}: message", block["message"]))
+        if "tooltip" in block:
+            found.append((f"{block_type}: tooltip", block["tooltip"]))
+        for name, argument in block.get("args", {}).items():
+            found.extend((f"{block_type}: an option of {name}", option[0]) for option in argument.get("options", []))
+        found.extend((f"{block_type}: the label of value {value['name']}", value["label"]) for value in block.get("values", []) if "label" in value)
+    return found
+
+
+def tag_problem(declaration: dict) -> str | None:
+    """Why a language tag of a declaration is not a text, or None. The schema cannot see it: it checks only the keys that are texts."""
+    for where, text in texts(declaration):
+        wrong = [tag for tag in translations(text) if not isinstance(tag, str)]
+        if wrong:
+            return f"{where} has the language {wrong[0]!r}: YAML reads some tags, such as no, as true or false, so put the tag in quotes"
+    return None
 
 
 def arguments_after(text: str, start: int) -> list[str]:
@@ -102,9 +129,12 @@ def naming_problem(declaration: dict, block_type: str, block: dict) -> str | Non
     shared = sorted(arguments.intersection(values))
     if shared or len(set(values)) != len(values):
         return f"{block_type}: a value must have a name of its own, not the name of an argument or of another value"
-    in_label = {name for name in LABEL_ARGUMENT.findall(block["message"]) if name != "%"}
-    if in_label != arguments.union(values):
-        return f"{block_type}: the message names {sorted(in_label)}, args and values declare {sorted(arguments.union(values))}"
+    # A translation can change the order of the arguments, not the arguments
+    for language, message in translations(block["message"]).items():
+        in_label = {name for name in LABEL_ARGUMENT.findall(message) if name != "%"}
+        if in_label != arguments.union(values):
+            where = "the message" if isinstance(block["message"], str) else f"the message for {language!r}"
+            return f"{block_type}: {where} names {sorted(in_label)}, args and values declare {sorted(arguments.union(values))}"
     # A value is not in the template: the brick gives it to the function of the stack
     unknown = set(PLACEHOLDER.findall(block["python"])) - arguments - instances(declaration)
     if unknown:
@@ -117,6 +147,79 @@ def test_labels_and_templates_name_their_arguments(file):
     declaration = DECLARATIONS[file]
     for block_type, block in declaration["blocks"].items():
         assert naming_problem(declaration, block_type, block) is None
+
+
+@pytest.mark.parametrize("file", FILES, ids=name_of)
+def test_language_tags_are_texts(file):
+    assert tag_problem(DECLARATIONS[file]) is None
+
+
+TRANSLATED = """
+version: 1
+instances:
+  robot:
+    class: Robot
+category: Movement
+blocks:
+  robot_move:
+    kind: statement
+    message:
+      en: "move %DIRECTION for %VALUE rotations"
+      it: "muovi %DIRECTION per %VALUE rotazioni"
+      de: "fahre %VALUE Umdrehungen %DIRECTION"
+      pt-BR: "mova %DIRECTION por %VALUE rotações"
+    tooltip:
+      en: Move straight for an amount.
+      it: Muovi in linea retta per una quantità.
+    args:
+      DIRECTION:
+        kind: dropdown
+        options:
+          - [{en: forward, it: avanti}, forward]
+          - [back, back]
+      VALUE: {kind: number, value: 10}
+    python: "{{robot}}.move({{DIRECTION}}, {{VALUE}})"
+  robot_when_code:
+    kind: event
+    message: {en: "when I see a code %CODE", it: "quando vedo un codice %CODE"}
+    values:
+      - {name: CODE, output: text, label: {en: code, it: codice}}
+    python: "@{{robot}}.on_code"
+"""
+
+
+def test_a_text_can_have_translations():
+    """No brick of the library has translations yet, so the rules are checked on an example."""
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+
+    def refused(change) -> bool:
+        declaration = yaml.safe_load(TRANSLATED)
+        change(declaration, declaration["blocks"]["robot_move"])
+        return bool(list(validator.iter_errors(declaration)))
+
+    declaration = yaml.safe_load(TRANSLATED)
+    assert not list(validator.iter_errors(declaration))
+    assert tag_problem(declaration) is None
+    for block_type, block in declaration["blocks"].items():
+        assert naming_problem(declaration, block_type, block) is None
+
+    assert refused(lambda declaration, block: block["message"].pop("en")), "en is required: it is the fallback"
+    assert refused(lambda declaration, block: block["tooltip"].update({"italian": "x"})), "a key is a language tag"
+    assert refused(lambda declaration, block: block["tooltip"].update({"pt-br": "x"})), "the region of a tag is in uppercase"
+    assert refused(lambda declaration, block: block["tooltip"].update({"it": 1})), "a translation is a text"
+    assert refused(lambda declaration, block: declaration.update({"category": {"en": "Movement"}})), "a category has no translations"
+    assert refused(lambda declaration, block: block["args"]["DIRECTION"]["options"][0].insert(1, {"en": "forward"})), "only the label of an option"
+    assert refused(lambda declaration, block: block.update({"python": {"en": "{{robot}}.stop()"}})), "the Python is the same in every language"
+
+    block = declaration["blocks"]["robot_move"]
+    block["message"]["it"] = "muovi %DIRECTION per 10 rotazioni"
+    assert "the message for 'it' names ['DIRECTION']" in naming_problem(declaration, "robot_move", block)
+
+    # YAML reads the tag of Norwegian as false, unless it is in quotes
+    norwegian = yaml.safe_load(TRANSLATED.replace("it: Muovi in linea retta per una quantità.", "no: Kjør rett frem."))
+    assert not list(validator.iter_errors(norwegian)), "the schema cannot see a key that is not a text"
+    assert "put the tag in quotes" in tag_problem(norwegian)
+    assert tag_problem(yaml.safe_load(TRANSLATED.replace("it: Muovi in linea retta per una quantità.", '"no": Kjør rett frem.'))) is None
 
 
 EVENT_WITH_VALUES = """

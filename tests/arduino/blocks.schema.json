@@ -135,11 +135,11 @@
           "description": "statement: connects above and below. expression: returns a value. boolean: returns a condition. event: starts a stack."
         },
         "message": {
-          "type": "string",
+          "$ref": "#/$defs/text",
           "description": "The label: %NAME marks an argument, %% a percent sign."
         },
         "tooltip": {
-          "type": "string",
+          "$ref": "#/$defs/text",
           "description": "The help text of the block."
         },
         "category": {
@@ -269,6 +269,22 @@
           "type": "array",
           "items": {
             "type": "array",
+            "prefixItems": [
+              {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/translations"
+                  }
+                ],
+                "description": "The label: a text, a number or its translations."
+              }
+            ],
             "items": {
               "type": [
                 "string",
@@ -466,10 +482,34 @@
           "description": "What the value is. Default number."
         },
         "label": {
-          "type": "string",
+          "$ref": "#/$defs/text",
           "description": "The text on the block of the value. Default: the name in lowercase."
         }
       }
+    },
+    "text": {
+      "description": "A text that the user reads: a plain string, or its translations.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/translations"
+        }
+      ]
+    },
+    "translations": {
+      "type": "object",
+      "required": [
+        "en"
+      ],
+      "propertyNames": {
+        "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The translations of a text, by language tag: two letters with an optional region, such as it or pt-BR. en is required: it is shown when a language is missing."
     }
   }
 }

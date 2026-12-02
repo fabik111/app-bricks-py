@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
-# A brick that does not exist: it is here only to try events with values in the test editor, until a brick of the library has one.
+# A brick that does not exist: it is here only to try events with values and translations in the test editor, until a brick of the library has them.
 version: 1
 instances:
   code_scanner:
@@ -13,20 +13,44 @@ category: Sensors
 blocks:
   code_scanner_when_detected:
     kind: event
-    message: "when I see a code %CODE"
-    tooltip: Run the stack when the camera sees a QR code or a barcode.
+    message:
+      en: "when I see a code %CODE"
+      it: "quando vedo un codice %CODE"
+      de: "wenn ich einen Code %CODE sehe"
+    tooltip:
+      en: Run the stack when the camera sees a QR code or a barcode.
+      it: Esegui la pila quando la fotocamera vede un codice QR o un codice a barre.
     values:
-      - {name: CODE, output: text}
+      - {name: CODE, output: text, label: {en: code, it: codice}}
     python: "@{{code_scanner}}.on_detect"
   vision_when_detected:
     kind: event
-    message: "when I see %LABEL with %CONFIDENCE at %X %Y"
+    message:
+      en: "when I see %LABEL with %CONFIDENCE at %X %Y"
+      it: "quando vedo %LABEL con %CONFIDENCE in %X %Y"
     inline: true
     tooltip: Run the stack when the camera sees the object.
     args:
       LABEL: {kind: text, value: person}
     values:
-      - {name: CONFIDENCE}
+      - {name: CONFIDENCE, label: {en: confidence, it: confidenza}}
       - {name: X}
       - {name: Y}
     python: "@{{vision}}.on_detect({{LABEL}})"
+  vision_look:
+    kind: statement
+    message:
+      en: "look %DIRECTION for %SECONDS seconds"
+      it: "guarda a %DIRECTION per %SECONDS secondi"
+      de: "schaue %SECONDS Sekunden nach %DIRECTION"
+    tooltip:
+      en: Turn the camera to one side for a time.
+      it: Gira la fotocamera da un lato per un tempo.
+    args:
+      DIRECTION:
+        kind: dropdown
+        options:
+          - [{en: left, it: sinistra, de: links}, left]
+          - [{en: right, it: destra, de: rechts}, right]
+      SECONDS: {kind: number, value: 2}
+    python: "{{vision}}.look({{DIRECTION}}, {{SECONDS}})"
