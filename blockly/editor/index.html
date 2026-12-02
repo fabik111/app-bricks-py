@@ -64,6 +64,7 @@ SPDX-License-Identifier: MPL-2.0
     cursor: pointer;
   }
   button:hover { border-color: var(--accent); }
+  select { padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
   button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
   main { flex: 1; display: flex; min-height: 0; }
   #workspace { flex: 3; min-width: 0; }
@@ -92,6 +93,7 @@ SPDX-License-Identifier: MPL-2.0
 <header>
   <h1>Arduino blocks</h1>
   <span id="status"></span>
+  <select id="language" title="Language of the brick blocks"></select>
   <button id="new">New</button>
   <button id="open">Open…</button>
   <button id="save">Save</button>
@@ -112,7 +114,7 @@ SPDX-License-Identifier: MPL-2.0
 <script src="/node_modules/blockly/python_compressed.js"></script>
 
 <script type="module">
-  import {install, generateProgram, fillValueSlots} from '../src/index.js';
+  import {install, generateProgram, fillValueSlots, languagesOf} from '../src/index.js';
 
   // The brick blocks are declared in each brick's blocks.yaml, discovered by the server
   let declarations = [];
@@ -124,7 +126,23 @@ SPDX-License-Identifier: MPL-2.0
     // A broken blocks.yaml must not blank the page: show the error where the code goes
     document.getElementById('code').textContent = `Cannot load the block declarations: ${error.message}`;
   }
-  const {toolbox} = install(Blockly, python, declarations);
+  // The language of the brick blocks: ?lang=it, or the language of the browser. Blockly's own blocks stay in English
+  const language = new URLSearchParams(location.search).get('lang') || navigator.language || 'en';
+  let toolbox = {kind: 'categoryToolbox', contents: []};
+  try {
+    ({toolbox} = install(Blockly, python, declarations, language));
+  } catch (error) {
+    document.getElementById('code').textContent = `Cannot use the block declarations: ${error.message}`;
+  }
+
+  // The languages that the declarations have, the page reloads with the chosen one
+  const languageEl = document.getElementById('language');
+  const languages = languagesOf(declarations);
+  for (const tag of languages) languageEl.add(new Option(tag, tag));
+  languageEl.value = languages.find((tag) => tag === language) || languages.find((tag) => tag === language.split('-')[0]) || 'en';
+  languageEl.addEventListener('change', () => {
+    location.search = `?lang=${languageEl.value}`;
+  });
 
   const STORAGE_KEY = 'arduino-blocks.workspace';
   const EMPTY = {blocks: {languageVersion: 0, blocks: [{type: 'when_app_starts', x: 40, y: 40}]}};

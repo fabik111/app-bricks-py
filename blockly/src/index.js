@@ -15,6 +15,7 @@ import {registerMultipleDropdown} from './fields/multiple_dropdown.js';
 import * as control from './generators/control.js';
 import * as operators from './generators/operators.js';
 import {generateProgram, installProgram, setShell} from './program.js';
+import {localiseDeclarations} from './texts.js';
 import {buildToolbox} from './toolbox.js';
 
 export const blockDefinitions = [...controlBlocks.blocks, ...operatorsBlocks.blocks];
@@ -23,9 +24,10 @@ const generators = [control, operators];
 
 /**
  * Registers the editor-owned blocks, the declared ones and their Python generators. Call once per page or
- * process. Returns the palette and the types of every custom block.
+ * process. Returns the palette and the types of every custom block. The texts of the declared blocks are
+ * in the given language, a tag such as it or pt-BR, or in English when a text has no translation for it.
  */
-export function install(Blockly, python, declarations = []) {
+export function install(Blockly, python, declarations = [], language = 'en') {
   registerMultipleDropdown(Blockly);
   Blockly.common.defineBlocksWithJsonArray(blockDefinitions);
   installProgram(Blockly, python);
@@ -33,7 +35,11 @@ export function install(Blockly, python, declarations = []) {
   // The framework declaration has the `app` section, which says how an app runs: the first one wins, and
   // any other one is ignored with its blocks
   const framework = declarations.find((d) => d.app);
-  const used = declarations.filter((d) => !d.app || d === framework);
+  // Every language of every text is checked here, then the blocks are built from plain strings
+  const used = localiseDeclarations(
+    declarations.filter((d) => !d.app || d === framework),
+    language,
+  );
   setShell(python, framework, framework && parseInstances(framework));
   const categories = installDeclared(Blockly, python, used);
   const declaredTypes = used.flatMap((d) => Object.keys(d.blocks || {}));
@@ -41,4 +47,5 @@ export function install(Blockly, python, declarations = []) {
 }
 
 export {generateProgram};
+export {languagesOf} from './texts.js';
 export {fillValueSlots} from './values.js';
