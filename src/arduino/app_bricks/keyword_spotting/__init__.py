@@ -6,6 +6,7 @@ from collections.abc import Callable
 from arduino.app_internal.core.audio import AudioDetector
 from arduino.app_peripherals.microphone import BaseMicrophone
 from arduino.app_utils import brick, Logger
+from arduino.app_utils.app_events import Decorator
 
 logger = Logger("KeywordSpotting")
 
@@ -34,26 +35,40 @@ class KeywordSpotting(AudioDetector):
             ValueError: If the model information cannot be retrieved or if the model parameters are incomplete.
         """
         super().__init__(mic=mic, confidence=confidence, debounce_sec=debounce_sec)
+        self._detected = brick.event()
 
-    def on_detect(self, keyword: str, callback: Callable[[], None]) -> None:
-        """Register a callback function to be invoked when a specific keyword is detected.
+    def on_detect(self, keyword: str, callback: Callable[[], None] | None = None, wait: bool = True) -> Decorator:
+        """Register a function to run when a specific keyword is detected.
 
-        The callback runs in the detection thread, so detection pauses until it returns, and
-        the audio heard meanwhile is discarded. A callback may therefore handle the whole
-        request that follows the keyword (record it, answer it) without being triggered again
-        by that request.
+        It works as a call, `on_detect("hey_arduino", callback)`, and as a decorator, `@on_detect("hey_arduino")`.
+        Several functions can be registered for the same keyword.
+
+        Each function runs in its own thread. By default, detection pauses until the function returns, and the
+        audio heard meanwhile is discarded. A function may therefore handle the whole request
+        that follows the keyword (record it, answer it) without being triggered again by that request.
+        A function that runs for long or never returns keeps the detection paused: register it with `wait=False`.
 
         Args:
             keyword (str): The keyword to check for in the classification results.
                 Must match the keyword as defined in the model.
-            callback (Callable[[], None]): Callback function to run when the keyword is detected.
-                Must take no parameters and return None.
+            callback (Callable[[], None], optional): Function to run when the keyword is detected.
+                Must take no parameters and return None. Without it, use the result as a decorator.
+            wait (bool): True, the default, pauses detection until the function returns.
+                False lets detection go on while the function runs.
 
         Raises:
             TypeError: If callback is not callable.
-            ValueError: If callback accepts any argument.
+            ValueError: If callback cannot be called without arguments.
         """
-        self._register_handler(keyword, callback)
+        keyword = keyword.lower()
+        # The labels can be missing from the information of a model
+        model_labels: list[str] = getattr(self.model_info, "labels", None) or []
+        labels = [label.lower() for label in model_labels]
+        if labels and keyword not in labels:
+            logger.warning(f"'{keyword}' is not a keyword of the model, so it is never detected. The model has: {', '.join(labels)}")
+        if keyword not in self.handlers:
+            self._register_handler(keyword, lambda: self._detected.fire(keyword))
+        return self._detected.on(keyword, callback, wait=wait)
 
     def start(self) -> None:
         """Start the KeywordSpotting module and begin processing audio data.

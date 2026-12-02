@@ -163,28 +163,34 @@ Without `value`, an argument that is not required starts empty. With `value`, it
 
 An `event` block starts a stack of blocks. The stack becomes a function, and the `python` of the block is the decorator of that function, written with its `@`. The decorator registers the function, and the brick runs it. The function has the name of the block type.
 
-This block is an example, its class is not in the library:
+This is the event of the Keyword Spotting brick:
 
 ```yaml
 instances:
-  buttons:
-    class: Buttons
+  keyword_spotting:
+    class: KeywordSpotting
 blocks:
-  buttons_when_pressed:
+  keyword_spotting_when_detected:
     kind: event
-    message: "when button %BUTTON is pressed"
+    message: "when I hear %KEYWORD"
     args:
-      BUTTON: {kind: dropdown, options: [["1", "1", "1"], ["2", "2", "2"]]}
-    python: "@{{buttons}}.when_pressed({{BUTTON}})"
+      KEYWORD: {kind: text, value: hey_arduino}
+    python: "@{{keyword_spotting}}.on_detect({{KEYWORD}}, wait=False)"
 ```
 
 With a stack below it, the block generates:
 
 ```python
-@buttons.when_pressed(1)
-def buttons_when_pressed():
+@keyword_spotting.on_detect("hey_arduino", wait=False)
+def keyword_spotting_when_detected():
     ...
 ```
+
+The method of the brick must work as a decorator, and it must accept several functions, because the user can add several stacks with the same event. An event made with `brick.event()` does both, and the framework runs each function in its own thread. See `KeywordSpotting.on_detect` for an example.
+
+A stack can run for long, or never end. If the method of the brick can wait for its functions, the block must ask it not to wait, as `wait=False` does here. Otherwise a stack with an endless loop pauses the brick for good.
+
+In the generated app, the function of an event takes no values, also when the event of the brick has some. To give the user a value of the event, such as the object that was detected, declare an `expression` block that reads the last value from the brick.
 
 A brick declares only the events of its own device. The framework declares the events that every app has: "when app starts", "when timer", "when condition" and "when I receive". To run a stack on a reading of a brick, the user puts a `boolean` block of the brick in "when condition".
 

@@ -44,7 +44,7 @@ const {toolbox, blockTypes} = install(Blockly, python, [...declarations, optiona
 
 test('the library declares blocks next to the Python they describe', () => {
   const modules = declarations.map((d) => d.module);
-  assert.deepEqual(modules, ['arduino.app_utils', 'arduino.app_bricks.distance_sensor', 'arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
+  assert.deepEqual(modules, ['arduino.app_utils', 'arduino.app_bricks.distance_sensor', 'arduino.app_bricks.keyword_spotting', 'arduino.app_bricks.motor', 'arduino.app_bricks.robot', 'arduino.app_bricks.wave_generator', 'arduino.app_utils']);
 });
 
 test('the framework file of the library declares how an app runs, and comes first', () => {
