@@ -2,8 +2,13 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
+import threading
+import time
+from unittest.mock import MagicMock
+
 import pytest
 from arduino.app_bricks.keyword_spotting import KeywordSpotting
+from arduino.app_utils import app_events
 
 
 @pytest.fixture(autouse=True)
@@ -75,3 +80,81 @@ def classifier():
         KeywordSpotting: An instance of the KeywordSpotting class.
     """
     return KeywordSpotting()
+
+
+@pytest.fixture
+def spotter():
+    """A KeywordSpotting with a stand-in microphone, enough to register functions."""
+    # An app that another test shut down must not keep the functions from running
+    app_events._app_stopping.clear()
+    return KeywordSpotting(mic=MagicMock())
+
+
+def test_on_detect_runs_every_function_of_the_keyword(spotter: KeywordSpotting):
+    seen = []
+
+    spotter.on_detect("HelloWorld", lambda: seen.append("call"))
+
+    @spotter.on_detect("helloworld")
+    def decorated():
+        seen.append("decorator")
+
+    spotter.on_detect("noise", lambda: seen.append("noise"))
+
+    # What the detection loop calls when it hears the keyword
+    spotter.handlers["helloworld"]()
+    assert sorted(seen) == ["call", "decorator"]
+
+
+def test_detection_waits_for_the_functions_of_the_keyword(spotter: KeywordSpotting):
+    seen = []
+
+    @spotter.on_detect("helloworld")
+    def slow():
+        time.sleep(0.05)
+        seen.append("done")
+
+    spotter.handlers["helloworld"]()
+    assert seen == ["done"]
+
+
+def test_detection_does_not_wait_for_a_function_that_asks_it_not_to(spotter: KeywordSpotting):
+    release = threading.Event()
+    started = threading.Event()
+
+    @spotter.on_detect("helloworld", wait=False)
+    def endless():
+        started.set()
+        release.wait(5)
+
+    started_at = time.monotonic()
+    spotter.handlers["helloworld"]()
+    assert started.wait(1)
+    assert time.monotonic() - started_at < 1, "the detection waited for the function"
+    release.set()
+
+
+def test_on_detect_warns_about_a_keyword_that_the_model_does_not_have(spotter: KeywordSpotting, monkeypatch: pytest.MonkeyPatch):
+    warnings = []
+    monkeypatch.setattr("arduino.app_bricks.keyword_spotting.logger.warning", warnings.append)
+    spotter.model_info.labels = ["Hey_Arduino", "noise"]
+
+    spotter.on_detect("HEY_ARDUINO", lambda: None)
+    assert warnings == []
+
+    spotter.on_detect("hello", lambda: None)
+    assert len(warnings) == 1 and "'hello'" in warnings[0] and "hey_arduino, noise" in warnings[0]
+
+    for unknown in ([], None):
+        spotter.model_info.labels = unknown
+        spotter.on_detect("anything", lambda: None)
+    del spotter.model_info.labels
+    spotter.on_detect("anything", lambda: None)
+    assert len(warnings) == 1, "no warning when the labels of the model are not known"
+
+
+def test_on_detect_refuses_a_function_with_arguments(spotter: KeywordSpotting):
+    with pytest.raises(ValueError):
+        spotter.on_detect("helloworld", lambda x: None)
+    with pytest.raises(TypeError):
+        spotter.on_detect("helloworld", "not a function")

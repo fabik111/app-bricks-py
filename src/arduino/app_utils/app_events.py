@@ -2,9 +2,10 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
+import inspect
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Hashable, Sequence
 
 from .logger import Logger
 
@@ -13,8 +14,14 @@ logger = Logger("App")
 type Handler = Callable[[], None]
 # What a registration returns: a decorator that registers a function and returns it
 type Decorator = Callable[[Handler], Handler]
+# The same for an event of a brick, whose functions can take the values of the event
+type EventHandler = Callable[..., None]
+type EventDecorator = Callable[[EventHandler], EventHandler]
 
 POLL_INTERVAL = 0.02
+
+# Set while the app shuts down: the events of the bricks run no function then
+_app_stopping = threading.Event()
 
 
 class AppEvents:
@@ -39,6 +46,7 @@ class AppEvents:
 
     def start(self) -> None:
         """Runs the app start functions and starts to poll the conditions."""
+        _app_stopping.clear()
         with self._lock:
             # A new flag at each start, so that the polling thread of an earlier start ends
             self._stopped = threading.Event()
@@ -56,7 +64,8 @@ class AppEvents:
                 threading.Thread(target=self._watch, args=(self._stopped,), name="app-events", daemon=True).start()
 
     def stop(self) -> None:
-        """Stops polling the conditions."""
+        """Stops polling the conditions and the events of the bricks."""
+        _app_stopping.set()
         self._stopped.set()
 
     def _add[T](self, items: list[T], item: T) -> None:
@@ -66,6 +75,7 @@ class AppEvents:
     def clear(self) -> None:
         """Forgets every registered function."""
         self.stop()
+        _app_stopping.clear()
         self._starts.clear()
         self._stops.clear()
         self._watchers.clear()
@@ -132,6 +142,117 @@ class AppEvents:
             stopped.wait(POLL_INTERVAL)
 
 
+class BrickEvent:
+    """An event of a brick: the functions to run when the brick fires it, each in its own thread.
+
+    A brick creates it with `brick.event()`, registers functions with `on` and fires it from its own thread.
+    Several functions can share a key. A function does not run again while it still runs, and no function
+    runs once the app is stopping.
+
+    An event can have values, such as the objects that were detected. The brick declares their names,
+    `brick.event(values=["detections"])`, and gives them to `fire`. A function takes all of them or none.
+    """
+
+    def __init__(self, values: Sequence[str] = ()) -> None:
+        """
+        Args:
+            values (Sequence[str]): The names of the values that `fire` gives to the functions. An event has no values by default.
+
+        Raises:
+            TypeError: If the values are not a list of names.
+        """
+        if isinstance(values, str) or not all(isinstance(value, str) for value in values):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise TypeError("The values of an event are declared as a list of names.")
+        self._values = tuple(values)
+        # For each key, the functions with two flags: it takes the values, the brick waits for it
+        self._handlers: dict[Hashable, dict[EventHandler, tuple[bool, bool]]] = {}
+        self._threads: dict[tuple[Hashable, EventHandler], threading.Thread] = {}  # The last run of a function for a key
+        self._lock = threading.Lock()
+
+    def on(self, key: Hashable, handler: EventHandler | None = None, wait: bool = False) -> EventDecorator:
+        """Registers a function for a key of the event, such as the keyword to detect.
+
+        Args:
+            key (Hashable): What the function waits for. `fire` runs the functions of the key that it is given.
+            handler (callable, optional): The function to run. Without it, use the result as a decorator.
+            wait (bool): True makes `fire` return only when this function has finished, so the brick pauses meanwhile.
+                A brick that offers this choice to its users must work in both cases.
+
+        Raises:
+            TypeError: If the handler is not callable.
+            ValueError: If the handler can be called neither with the values of the event nor without arguments.
+        """
+
+        def add(fn: EventHandler) -> None:
+            if not callable(fn):
+                raise TypeError("An event function must be callable.")
+            takes_values = self._takes_values(fn)
+            with self._lock:
+                # A function given twice for a key is registered once, or it would run twice at the same time
+                self._handlers.setdefault(key, {}).setdefault(fn, (takes_values, wait))
+
+        def register(fn: EventHandler) -> EventHandler:
+            add(fn)
+            return fn
+
+        if handler is not None:
+            register(handler)
+        return register
+
+    def _takes_values(self, fn: EventHandler) -> bool:
+        """Tells whether the function takes the values of the event, or raises if it fits neither form."""
+        signature = inspect.signature(fn)
+        if self._values and _accepts(signature, len(self._values)):
+            return True
+        if _accepts(signature, 0):
+            return False
+        if self._values:
+            raise ValueError(f"An event function must be callable without arguments, or with the values of the event: {', '.join(self._values)}.")
+        raise ValueError("An event function must be callable without arguments.")
+
+    def fire(self, key: Hashable, *values: object) -> None:
+        """Runs the functions registered for the key, unless the app is stopping.
+
+        It returns at once, unless a function was registered with `wait`: then it returns when those functions have finished.
+
+        Args:
+            key (Hashable): The key of the functions to run.
+            *values (object): The values of the event, as many as the event declares.
+
+        Raises:
+            TypeError: If the number of values is not the one that the event declares.
+        """
+        if len(values) != len(self._values):
+            got = f"fire() got {len(values)} value{'' if len(values) == 1 else 's'}"
+            if not self._values:
+                # The brick gives values that it did not declare: the message says how to declare them
+                raise TypeError(f"{got}, but this event declares none. Declare their names where the event is created: brick.event(values=[...]).")
+            raise TypeError(f"{got}, but this event declares {len(self._values)}: {', '.join(self._values)}.")
+        if _app_stopping.is_set():
+            return
+        with self._lock:
+            handlers = [
+                (fn, takes_values, wait)
+                for fn, (takes_values, wait) in self._handlers.get(key, {}).items()
+                if not ((key, fn) in self._threads and self._threads[key, fn].is_alive())
+            ]
+            threads = [_spawn(fn, *(values if takes_values else ())) for fn, takes_values, _ in handlers]
+            self._threads.update({(key, fn): thread for (fn, _, _), thread in zip(handlers, threads)})
+        for (_, _, wait), thread in zip(handlers, threads):
+            # A function that never returns must not keep the brick from stopping with the app
+            while wait and thread.is_alive() and not _app_stopping.is_set():
+                thread.join(POLL_INTERVAL)
+
+
+def _accepts(signature: inspect.Signature, count: int) -> bool:
+    """Tells whether a function with this signature can be called with that many positional arguments."""
+    try:
+        signature.bind(*[None] * count)
+    except TypeError:
+        return False
+    return True
+
+
 def _registration(add: Callable[[Handler], None], handler: Handler | None) -> Decorator:
     """Registers the handler when it is given, and returns the decorator that registers one."""
 
@@ -168,12 +289,12 @@ def _rising_edge(condition: Callable[[], bool]) -> Callable[[], bool]:
     return fires
 
 
-def _spawn(handler: Handler) -> threading.Thread:
+def _spawn(handler: EventHandler, *values: object) -> threading.Thread:
     """Runs an event handler in its own thread, logging an exception instead of losing it."""
 
     def run() -> None:
         try:
-            handler()
+            handler(*values)
         except SystemExit:
             # App.stop() ends the function that calls it this way
             pass

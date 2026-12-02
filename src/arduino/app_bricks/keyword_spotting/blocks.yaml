@@ -1,0 +1,15 @@
+# Blocks of the Keyword Spotting brick for the Arduino blocks editor.
+version: 1
+instances:
+  keyword_spotting:
+    class: KeywordSpotting
+category: Sensors
+
+blocks:
+  keyword_spotting_when_detected:
+    kind: event
+    message: "when I hear %KEYWORD"
+    tooltip: Run the stack when the keyword is heard. The keyword is a label of the model, hey_arduino for the default one.
+    args:
+      KEYWORD: {kind: text, value: hey_arduino}
+    python: "@{{keyword_spotting}}.on_detect({{KEYWORD}}, wait=False)"

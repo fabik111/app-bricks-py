@@ -2,15 +2,18 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import wraps
 from typing import Any, overload
+
+from .app_events import BrickEvent
 
 
 class BrickDecorator:
     """A class that acts as a namespace for the brick decorators to avoid name clashes with user code.
     - @brick is the main class decorator used to transform a class into an Arduino brick.
     - @brick.loop and @brick.execute are the method decorators used to hook them to the AppController.
+    - brick.event() creates an event of a brick, whose functions are run by the framework.
     """
 
     @overload
@@ -75,6 +78,19 @@ class BrickDecorator:
             return decorator
         else:  # Used as @brick.loop
             return decorator(_func)
+
+    def event(self, values: Sequence[str] = ()) -> BrickEvent:
+        """Creates an event of a brick. The brick registers the functions of its users with `on` and runs them with `fire`.
+
+        The framework runs each function in its own thread, so a slow function does not block the brick,
+        and it runs no function once the app is stopping. A function registered with `wait` makes `fire`
+        return only when it has finished, so the brick pauses meanwhile.
+
+        Args:
+            values (Sequence[str]): The names of the values that `fire` gives to the functions, such as `["confidence", "box"]`.
+                A function takes all of them or none. An event has no values by default.
+        """
+        return BrickEvent(values)
 
 
 brick = BrickDecorator()

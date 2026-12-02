@@ -1,0 +1,29 @@
+{
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "keyword_spotting_when_detected",
+        "x": 20,
+        "y": 20,
+        "fields": {"KEYWORD": "hey_arduino"},
+        "next": {
+          "block": {
+            "type": "sound_beep_for",
+            "inputs": {
+              "NOTE": {"shadow": {"type": "math_number", "fields": {"NUM": 72}}},
+              "DURATION": {"shadow": {"type": "math_number", "fields": {"NUM": 0.3}}}
+            }
+          }
+        }
+      },
+      {
+        "type": "keyword_spotting_when_detected",
+        "x": 20,
+        "y": 200,
+        "fields": {"KEYWORD": "hey_arduino"},
+        "next": {"block": {"type": "light_power_button", "fields": {"COLOR": "6"}}}
+      }
+    ]
+  }
+}

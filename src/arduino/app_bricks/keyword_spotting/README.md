@@ -47,6 +47,14 @@ spotting.on_detect("helloworld", lambda: print(f"Hello world detected!"))
 App.run()
 ```
 
+`on_detect` also works as a decorator, and several functions can wait for the same keyword:
+
+```python
+@spotting.on_detect("helloworld")
+def greet():
+    print("Hello world detected!")
+```
+
 You can customize the confidence level and debounce timing:
 
 ```python
@@ -62,4 +70,4 @@ The KeywordSpotting uses three key configuration parameters:
 - The `debounce_sec` parameter prevents repeated detection callbacks for the same keyword within the specified time window.
 ## Handling the request after the keyword
 
-The callback runs in the detection thread: detection pauses until it returns, and the audio heard meanwhile is discarded. A callback can therefore handle the whole request that follows the keyword, such as recording what the user says and answering it, without being triggered again by that request.
+Each function registered with `on_detect` runs in its own thread. By default, detection pauses until the functions of the keyword return, and the audio heard meanwhile is discarded. A function can therefore handle the whole request that follows the keyword, such as recording what the user says and answering it, without being triggered again by that request. A function that runs for long or never returns keeps the detection paused. Register it with `wait=False`, and detection goes on while it runs.
