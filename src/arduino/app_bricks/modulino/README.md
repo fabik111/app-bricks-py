@@ -175,15 +175,50 @@ A failed measure raises `ModulinoError`.
 
 ## Modulino Distance
 
-`ModulinoDistance` is a time-of-flight sensor at the fixed I2C address 0x29. `get_distance()` returns the last measure in millimeters, or NaN when it is not valid (for example nothing in range). Starting it waits up to 50 ms for the first measure, so the first `get_distance()` is already valid:
+`ModulinoDistance` is a time-of-flight sensor at the fixed I2C address 0x29. `get_distance(unit="mm")` returns the last measure in `"mm"`, `"cm"` or `"inches"` (rounded to 2 decimals), or NaN when it is not valid (for example nothing in range). Starting it waits up to 50 ms for the first measure, so the first `get_distance()` is already valid:
 
 ```python
 from arduino.app_bricks.modulino import ModulinoDistance
 
 distance = ModulinoDistance()
 
-print(distance.get_distance())
+print(distance.get_distance())       # mm
+print(distance.get_distance("cm"))
 ```
+
+### Events
+
+`on_closer_than(value, unit="mm")` and `on_farther_than(value, unit="mm")` run a function when an object comes closer than a value, or goes farther than a value. They work as the events of `App`: as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs:
+
+```python
+from arduino.app_bricks.modulino import ModulinoDistance, ModulinoBuzzer
+from arduino.app_utils import App
+
+distance = ModulinoDistance()
+buzzer = ModulinoBuzzer()
+
+@distance.on_closer_than(10, "cm")
+def too_close():
+    buzzer.play_tone(880, 200)
+
+@distance.on_farther_than(30, "cm")
+def far_again():
+    buzzer.play_tone(440, 200)
+
+App.run()
+```
+
+The board checks the distance, so the app doesn't poll the sensor. The board has one threshold for each Modulino Distance, so the two events share it:
+
+- the value of `on_closer_than` is the threshold;
+- the value of `on_farther_than` sets the hysteresis: the difference between the two values. It must be at least the value of `on_closer_than`.
+- With one event only, the hysteresis is `EVENT_HYSTERESIS_MM` (20 mm): `on_farther_than(30, "cm")` alone has its threshold at 28 cm, so the function runs when the object passes 30 cm after it came closer than 28 cm.
+
+Each event has one value for each Modulino Distance: several functions can use the same value, a different one raises `ValueError`. Nothing in range counts as far, and the board starts from far: an object already near runs the functions of `on_closer_than`, while with nothing near the functions of `on_farther_than` don't run until an object came near. Each registration sets the threshold again, which restarts from far.
+
+The events and `set_threshold_callback` use the same threshold, so they can't be used together (`RuntimeError`). `remove_threshold_callback()` removes either.
+
+### Threshold callback
 
 `set_threshold_callback(threshold_mm, callback, hysteresis_mm=20)` calls `callback(state, distance_mm)` only when the proximity state changes:
 
