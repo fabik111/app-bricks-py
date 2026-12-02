@@ -45,7 +45,7 @@
           }
         },
         "category": {
-          "type": "string",
+          "$ref": "#/$defs/category",
           "description": "The palette category of the blocks."
         },
         "additional_imports": {
@@ -143,7 +143,7 @@
           "description": "The help text of the block."
         },
         "category": {
-          "type": "string",
+          "$ref": "#/$defs/category",
           "description": "Overrides the category of the file."
         },
         "inline": {
@@ -486,6 +486,11 @@
           "description": "The text on the block of the value. Default: the name in lowercase."
         }
       }
+    },
+    "category": {
+      "description": "A palette category, or a category and its sub-category with a / between them: Sensors/Camera.",
+      "type": "string",
+      "pattern": "^[^/\\s]([^/]*[^/\\s])?(/[^/\\s]([^/]*[^/\\s])?)?$"
     },
     "text": {
       "description": "A text that the user reads: a plain string, or its translations.",

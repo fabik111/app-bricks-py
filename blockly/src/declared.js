@@ -13,14 +13,14 @@
 //                                      imported from the module
 //     leds: {class: Leds, static: true}   a class used as it is, nothing is created
 //   additional_imports: [time, "from x import y"]   optional, module names or import lines every block needs
-//   category: Motors                   default palette category of the blocks
+//   category: Motors                   default palette category of the blocks, Motors/More for a sub-category
 //   blocks:
 //     motor_run:                       the Blockly block type
 //       kind: statement                statement | expression | boolean | event
 //                                      for an event, python is the decorator of the function the stack becomes,
 //                                      with its @: "@{{motor}}.when_stalled({{PORT}})"
 //       output: text                   for an expression: number (the default), text or any
-//       category: More Motors          optional override
+//       category: Motors/More          optional override
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
 //       args:                          each argument has a kind and an optional value, its default
@@ -41,7 +41,7 @@
 import {FIELD_TYPE as MULTIPLE_DROPDOWN, normalise} from './fields/multiple_dropdown.js';
 import {loopStack} from './generators/events.js';
 import {EVENT_TYPES} from './program.js';
-import {colourOf} from './toolbox.js';
+import {categoryProblem, colourOf} from './toolbox.js';
 import {eventValues, installValues, stackParameters} from './values.js';
 
 const ATOMIC_EXPRESSION = /^[\w.]+(\(.*\))?$/;
@@ -50,7 +50,7 @@ const ARGUMENT_KINDS = ['dropdown', 'number', 'boolean', 'string', 'text'];
 const OUTPUT_CHECKS = {number: 'Number', text: 'String', any: null};
 const placeholder = (name) => `\\{\\{\\s*${name}\\s*\\}\\}`;
 
-/** Registers every declared block and returns the palette categories they fill, name -> {colour, entries}. */
+/** Registers every declared block and returns the palette categories they fill, category -> {colour, entries}. */
 export function installDeclared(Blockly, python, declarations) {
   const gen = python.pythonGenerator;
   const {Order} = python;
@@ -72,6 +72,7 @@ export function installDeclared(Blockly, python, declarations) {
       }
       // The colour comes from the palette of the editor, by category
       const name = spec.category || declaration.category;
+      if (categoryProblem(name)) throw new Error(`${type}: ${categoryProblem(name)}`);
       const {definition, order} = blockDefinition(type, spec, args, values, colourOf(name));
       Blockly.common.defineBlocksWithJsonArray([definition]);
       installValues(Blockly, python, type, spec.message.replace(/%[A-Z_][A-Z0-9_]*/g, '').replace(/\s+/g, ' ').trim(), values, colourOf(name));

@@ -15,7 +15,7 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 | `src/fields/multiple_dropdown.js` | A Blockly field plugin for the dropdowns declared with `multiple: true`: its value is a list, and its picker lays the options out in two columns with a MULTIPLE and an ALL button. |
 | `src/texts.js` | Checks the translations of the declared texts in every language, and gives the declarations with plain strings in the language of the user. |
 | `src/program.js` | Assembles the generated code into a complete `main.py`. |
-| `src/toolbox.js` | The palette: the editor categories, with the declared ones merged in a fixed order. |
+| `src/toolbox.js` | The palette: the editor categories, with the declared ones merged. A declared category such as `Motors/More` becomes a sub-category, after the blocks of its category. The categories, and the sub-categories of a category, are in alphabetical order. |
 | `editor/index.html` | The editor page: workspace, live Python preview, save and load of the workspace JSON, download of `main.py`. |
 | `tests/` | Node tests: each `fixtures/<name>.workspace.json` must generate `fixtures/<name>.expected.py`, and the declarations, the generators and the palette must be consistent. |
 | `tools/` | `declarations.mjs` scans the library for `blocks.yaml` files, `serve.mjs` serves the editor and `/api/blocks`. |
@@ -24,7 +24,7 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 
 An event block can give values to its stack, such as the text of a code, see "Values of an event" in `docs/BLOCKS.md`. Each value is a small block inside the event block. Drag it into the stack: the editor puts a new one in its place. The function of the stack then takes the values as parameters. A value outside a stack of its event is disabled, with a warning. The code is in `src/values.js`.
 
-No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", and its "look" block are in the Sensors category.
+No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", and its "look" block are in the Camera sub-category of Sensors.
 
 ## Translations
 

@@ -38,7 +38,7 @@ With its default values, this block generates `wave_generator.play_note(60, 0.2)
 |---|---|---|
 | `version` | yes | The version of the format. It is `1`. |
 | `instances` | yes | The instances that the blocks act on, by name. |
-| `category` | yes | The palette category of the blocks. A name that the editor has, such as `Events` or `Sensors`, adds the blocks to that category. Any other name makes a new category. The editor chooses the colour. |
+| `category` | yes | The palette category of the blocks, or a category and its sub-category, see [Categories](#categories). |
 | `blocks` | yes | The blocks, by block type. |
 | `additional_imports` | no | Module names or import lines that every block needs. The classes of the instances are imported without it. |
 
@@ -63,6 +63,32 @@ instances:
     class: ModulinoButtons
 ```
 
+## Categories
+
+The `category` of a file is the palette category of its blocks. A name that the editor has, such as `Events` or `Sensors`, adds the blocks to that category. Any other name makes a new category. The editor chooses the colour and the order.
+
+A `/` puts the blocks in a sub-category. This is the Camera sub-category of Sensors:
+
+```yaml
+category: Sensors/Camera
+```
+
+The rules:
+
+- **Two levels.** A category can have sub-categories. A sub-category cannot.
+- **Names.** A name is not empty and has no `/`. There is no space next to the `/`.
+- **Shared.** Bricks that name the same category, or the same sub-category, share it.
+- **Blocks and sub-categories.** A category can have both. The editor shows the blocks first, then the sub-categories.
+- **Colour.** A sub-category has the colour of its category.
+
+A block can have its own `category`, in place of the category of the file. It is complete, not relative to the file. The Motor brick has `category: Motors` for the file, and puts its less common blocks in a sub-category:
+
+```yaml
+motor_set_acceleration:
+  kind: statement
+  category: Motors/More
+```
+
 ## Blocks
 
 The key of a block is its type, in lowercase with underscores, such as `sound_beep_for`. A type must be unique in the library.
@@ -74,7 +100,7 @@ The key of a block is its type, in lowercase with underscores, such as `sound_be
 | `python` | yes | The template: one line of Python. |
 | `args` | no | The arguments, by name. The label and `args` must have the same names. |
 | `tooltip` | no | The help text of the block. It can have translations. |
-| `category` | no | A category for this block, in place of the category of the file. |
+| `category` | no | A category for this block, in place of the category of the file, see [Categories](#categories). |
 | `inline` | no | `true` keeps the sockets on one line. |
 | `additional_imports` | no | Module names or import lines that this block needs. |
 | `output` | no | For an expression only: what it returns, `number`, `text` or `any`. The default is `number`. |
@@ -245,7 +271,7 @@ These texts can have translations:
 - The label of a dropdown option.
 - The `label` of a value of an event.
 
-The rest of a file has one form. The editor translates the categories that it has, and shows any other `category` as it is written. A default `value` is data, not a label. The `python` and the values of the options are the same in every language, so the generated app is the same too.
+The rest of a file has one form. The editor translates each name of a `category` that it has, and shows any other name as it is written. A default `value` is data, not a label. The `python` and the values of the options are the same in every language, so the generated app is the same too.
 
 The rules:
 

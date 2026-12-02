@@ -239,3 +239,19 @@ test('every custom block is in the toolbox', () => {
   const missing = blockTypes.filter((type) => !inToolbox.has(type));
   assert.deepEqual(missing, []);
 });
+
+test('the More blocks of the motors and of the movement are in a sub-category of their category', () => {
+  for (const [name, type] of [
+    ['Motors', 'motor_set_acceleration'],
+    ['Movement', 'robot_set_acceleration'],
+  ]) {
+    const category = toolbox.contents.find((item) => item.name === name);
+    const more = category.contents.at(-1);
+    assert.equal(more.kind, 'category', `${name} ends with its sub-category`);
+    assert.equal(more.name, 'More');
+    assert.equal(more.colour, category.colour);
+    assert.ok(more.contents.some((item) => item.type === type));
+    assert.ok(category.contents.slice(0, -1).every((item) => item.kind === 'block'));
+  }
+  assert.ok(!toolbox.contents.some((item) => /More|\//.test(item.name)));
+});

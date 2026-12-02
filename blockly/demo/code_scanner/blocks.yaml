@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: MPL-2.0
 
-# A brick that does not exist: it is here only to try events with values and translations in the test editor, until a brick of the library has them.
+# A brick that does not exist: it is here only to try events with values, translations and a sub-category in the test editor, until a brick of the library has them.
 version: 1
 instances:
   code_scanner:
     class: CodeScanner
   vision:
     class: Vision
-category: Sensors
+category: Sensors/Camera
 blocks:
   code_scanner_when_detected:
     kind: event
