@@ -1114,6 +1114,21 @@ class ModulinoPixels(Modulino):
             raise TypeError("color must be an (r, g, b) tuple") from e
         self.set_pixel(idx, r, g, b, brightness)
 
+    def set_all_colors(self, color: tuple[int, int, int], brightness: int = 25) -> None:
+        """Set all the LEDs to the same color and brightness.
+
+        Args:
+            color (tuple[int, int, int]): The color, a `RGBColor` or any `(r, g, b)` tuple with 0-255 per channel.
+            brightness (int, optional): Brightness in percent, 0-100. Defaults to 25.
+
+        Raises:
+            TypeError: If `color` is not an `(r, g, b)` tuple, or another argument is not an integer.
+            ValueError: If an argument is out of range.
+            ModulinoError: If the board can't set an LED.
+        """
+        for idx in range(self.LED_COUNT):
+            self.set_color(idx, color, brightness)
+
     def clear_pixel(self, idx: int) -> None:
         """Turn off one LED.
 
