@@ -4,10 +4,22 @@ version: 1
 instances:
   modulino_distance:
     class: ModulinoDistance
+  modulino_pixels:
+    class: ModulinoPixels
 category: Modulino
 
 anchors:
   units: &units [[cm, cm], [in, inches]]
+  # The label, the value saved in the workspace, and the RGBColor emitted
+  colors: &colors
+    - [red, red, "RGBColor(255, 0, 0)"]
+    - [green, green, "RGBColor(0, 255, 0)"]
+    - [blue, blue, "RGBColor(0, 0, 255)"]
+    - [yellow, yellow, "RGBColor(255, 255, 0)"]
+    - [cyan, cyan, "RGBColor(0, 255, 255)"]
+    - [magenta, magenta, "RGBColor(255, 0, 255)"]
+    - [white, white, "RGBColor(255, 255, 255)"]
+  rgb_color: &rgb_color ["from arduino.app_bricks.modulino import RGBColor"]
 
 blocks:
   modulino_distance_distance:
@@ -39,3 +51,27 @@ blocks:
       VALUE: {kind: number, value: 20}
       UNIT: {kind: dropdown, options: *units}
     python: "@{{modulino_distance}}.{{COMPARATOR}}({{VALUE}}, {{UNIT}})"
+  modulino_pixels_show:
+    kind: statement
+    message: "show %COLOR on Modulino Pixels"
+    tooltip: Turns all the lights of the Modulino Pixels to a colour, at 25 % brightness.
+    args:
+      COLOR: {kind: dropdown, options: *colors, value: green}
+    additional_imports: *rgb_color
+    python: "{{modulino_pixels}}.set_all_colors({{COLOR}})"
+  modulino_pixels_off:
+    kind: statement
+    message: "Modulino Pixels off"
+    tooltip: Turns all the lights of the Modulino Pixels off.
+    python: "{{modulino_pixels}}.clear_all_pixels()"
+  modulino_pixels_set:
+    kind: statement
+    message: "set Modulino Pixels light %LED to %COLOR at %BRIGHTNESS %% brightness"
+    tooltip: Turns one light of the Modulino Pixels, from 1 to 8, to a colour and a brightness from 0 to 100 %.
+    args:
+      LED: {kind: number, value: 1}
+      COLOR: {kind: dropdown, options: *colors}
+      BRIGHTNESS: {kind: number, value: 25}
+    additional_imports: *rgb_color
+    # The block counts the lights from 1, the brick from 0
+    python: "{{modulino_pixels}}.set_color({{LED}} - 1, {{COLOR}}, {{BRIGHTNESS}})"

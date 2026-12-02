@@ -1,0 +1,53 @@
+{
+  "variables": [{"name": "light", "id": "light_id"}],
+  "blocks": {
+    "languageVersion": 0,
+    "blocks": [
+      {
+        "type": "when_app_starts",
+        "x": 20,
+        "y": 20,
+        "next": {
+          "block": {
+            "type": "variables_set",
+            "fields": {"VAR": {"id": "light_id"}},
+            "inputs": {"VALUE": {"block": {"type": "math_number", "fields": {"NUM": 8}}}},
+            "next": {
+              "block": {
+                "type": "modulino_pixels_show",
+                "fields": {"COLOR": "green"},
+                "next": {
+                  "block": {
+                    "type": "modulino_pixels_set",
+                    "fields": {"COLOR": "red"},
+                    "inputs": {
+                      "LED": {"shadow": {"type": "math_number", "fields": {"NUM": 3}}},
+                      "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 50}}}
+                    },
+                    "next": {
+                      "block": {
+                        "type": "modulino_pixels_set",
+                        "fields": {"COLOR": "white"},
+                        "inputs": {
+                          "LED": {"block": {"type": "variables_get", "fields": {"VAR": {"id": "light_id"}}}},
+                          "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 25}}}
+                        },
+                        "next": {
+                          "block": {
+                            "type": "control_wait",
+                            "inputs": {"DURATION": {"shadow": {"type": "math_number", "fields": {"NUM": 2}}}},
+                            "next": {"block": {"type": "modulino_pixels_off"}}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

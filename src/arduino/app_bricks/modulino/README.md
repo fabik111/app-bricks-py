@@ -338,7 +338,10 @@ from arduino.app_bricks.modulino import RGBColor
 
 orange = RGBColor(255, 136, 0)
 pixels.set_color(1, orange, 20)   # LED 1 orange at 20 %
+pixels.set_all_colors(orange)     # all LEDs orange at the default 25 %
 ```
+
+`set_all_colors(color, brightness=25)` sets the LEDs one at a time, so it makes 8 calls to the board.
 
 ## Modulino Vibro
 
