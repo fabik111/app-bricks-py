@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The editor palette, in a fixed category order. The editor-owned categories are defined here, the other
-// categories come from the declarations; a declared category not in the order goes at the end.
+// The editor palette. The editor-owned categories are defined here, the other categories come from the
+// declarations. A declared category can name a sub-category, Sensors/Camera: it goes under its category,
+// after the blocks. The categories, and the sub-categories of a category, are in alphabetical order.
 
 import {COLOUR as CONTROL} from './blocks/control.js';
 import {COLOUR as OPERATORS} from './blocks/operators.js';
@@ -14,9 +15,7 @@ const SENSORS = '#5CB1D6';
 // The colours of the palette belong to the editor: a known category has its colour, any other gets the default
 const CATEGORY_COLOURS = {
   Motors: '#0090F5',
-  'More Motors': '#0090F5',
   Movement: '#FF4FA7',
-  'More Movement': '#FF4FA7',
   Light: '#A050F0',
   Sound: '#CF63CF',
   Events: EVENTS,
@@ -26,10 +25,17 @@ const CATEGORY_COLOURS = {
 };
 export const DEFAULT_COLOUR = '#7C8A99';
 
-/** The colour of a palette category and of its blocks. */
-export const colourOf = (category) => CATEGORY_COLOURS[category] ?? DEFAULT_COLOUR;
+// A name, or two names with a / between them, with no space at the ends of a name
+const CATEGORY = /^[^/\s]([^/]*[^/\s])?(\/[^/\s]([^/]*[^/\s])?)?$/;
 
-const ORDER = ['Motors', 'Movement', 'Light', 'Sound', 'Events', 'Control', 'Sensors', 'Operators', 'Variables', 'More Motors', 'More Movement', 'Lists', 'My Blocks'];
+/** Why a declared category is not a category or a category and its sub-category, or null. */
+export function categoryProblem(category) {
+  if (typeof category === 'string' && CATEGORY.test(category)) return null;
+  return `the category ${JSON.stringify(category)} must be a name, or a category and its sub-category with a / between them`;
+}
+
+/** The colour of a palette category and of its blocks. A sub-category has the colour of its category. */
+export const colourOf = (category) => CATEGORY_COLOURS[String(category).split('/')[0]] ?? DEFAULT_COLOUR;
 
 const number = (value) => ({shadow: {type: 'math_number', fields: {NUM: value}}});
 const text = (value) => ({shadow: {type: 'text', fields: {TEXT: value}}});
@@ -84,16 +90,27 @@ const EDITOR_CATEGORIES = [
   {kind: 'category', name: 'My Blocks', colour: '#FF6680', custom: 'PROCEDURE'},
 ];
 
-/** The toolbox from the editor categories and the declared ones, a Map name -> {colour, entries}. */
+/** The toolbox from the editor categories and the declared ones, a Map category -> {colour, entries}. */
 export function buildToolbox(declared) {
   // Copies, so a declared category can add to an editor one without changing the definitions above
   const byName = new Map(EDITOR_CATEGORIES.map((c) => [c.name, c.contents ? {...c, contents: [...c.contents]} : c]));
+  // The sub-categories of each category, by name
+  const subCategories = new Map();
   // A declared category with the name of an editor one adds its blocks to it, a sensor event goes under its brick's or an editor category
-  for (const [name, {colour, entries}] of declared) {
-    if (byName.get(name)?.contents) byName.get(name).contents.push(...entries);
-    else byName.set(name, category(name, colour, entries));
+  for (const [path, {colour, entries}] of declared) {
+    const [name, sub] = path.split('/');
+    if (!byName.get(name)?.contents) byName.set(name, category(name, colour, []));
+    if (sub === undefined) {
+      byName.get(name).contents.push(...entries);
+      continue;
+    }
+    if (!subCategories.has(name)) subCategories.set(name, new Map());
+    const subs = subCategories.get(name);
+    if (!subs.has(sub)) subs.set(sub, category(sub, colour, []));
+    subs.get(sub).contents.push(...entries);
   }
-  const ordered = ORDER.filter((name) => byName.has(name)).map((name) => byName.get(name));
-  const rest = [...byName.keys()].filter((name) => !ORDER.includes(name)).map((name) => byName.get(name));
-  return {kind: 'categoryToolbox', contents: [...ordered, ...rest]};
+  const sorted = (categories) => [...categories].sort((a, b) => a.name.localeCompare(b.name));
+  // The blocks of a category come first, then its sub-categories
+  for (const [name, subs] of subCategories) byName.get(name).contents.push(...sorted(subs.values()));
+  return {kind: 'categoryToolbox', contents: sorted(byName.values())};
 }

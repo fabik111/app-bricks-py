@@ -15,7 +15,7 @@ import * as python from 'blockly/python';
 import {argument, installDeclared, parseInstances} from '../src/declared.js';
 import {generateProgram, install} from '../src/index.js';
 import {loadDeclarations} from '../tools/declarations.mjs';
-import {colourOf, DEFAULT_COLOUR} from '../src/toolbox.js';
+import {buildToolbox, categoryProblem, colourOf, DEFAULT_COLOUR} from '../src/toolbox.js';
 
 const DECLARATION = {
   module: 'acme.rover',
@@ -183,4 +183,53 @@ test('the first framework declaration wins, any other one is ignored with its bl
   const code = generate([{type: 'when_app_starts', next: {block: {type: 'rover_motor_set', fields: {PORT: ['1']}}}}]);
   assert.match(code, /^App\.run\(\)$/m);
   assert.doesNotMatch(code, /Other/);
+});
+
+test('a category with a / names a sub-category: after the blocks of its category, in alphabetical order', () => {
+  const entry = (type) => ({kind: 'block', type});
+  const declared = (category, ...types) => [category, {colour: colourOf(category), entries: types.map(entry)}];
+  // The sub-category is declared before the blocks of its category, and under a category that the editor has
+  const palette = buildToolbox(new Map([declared('Sensors/Camera', 'camera_look'), declared('Sensors', 'timer'), declared('Rover/More', 'rover_tune'), declared('Rover/Lights', 'rover_lamp')]));
+  const named = (items, name) => items.find((item) => item.name === name);
+  const sensors = named(palette.contents, 'Sensors');
+  assert.deepEqual(
+    sensors.contents.map((item) => item.name ?? item.type),
+    ['timer', 'Camera'],
+  );
+  assert.deepEqual(named(sensors.contents, 'Camera'), {kind: 'category', name: 'Camera', colour: sensors.colour, contents: [entry('camera_look')]});
+  // A category that only its sub-categories name is made for them
+  const rover = named(palette.contents, 'Rover');
+  assert.deepEqual(
+    rover.contents.map((item) => item.name),
+    ['Lights', 'More'],
+  );
+  assert.ok(!palette.contents.some((item) => item.name.includes('/')));
+  // The categories are in alphabetical order too, the ones of the editor and the declared ones alike
+  const names = palette.contents.map((item) => item.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+  assert.ok(names.indexOf('Rover') < names.indexOf('Sensors'));
+});
+
+test('a sub-category has the colour of its category', () => {
+  assert.equal(colourOf('Motors/More'), colourOf('Motors'));
+  assert.equal(colourOf('Rover/More'), DEFAULT_COLOUR);
+});
+
+test('two declarations that name the same sub-category share it', () => {
+  const declare = (name) => ({module: `acme.${name}`, instances: {[name]: {class: 'Tool'}}, category: 'Lab/Tools', blocks: {[`${name}_use`]: {kind: 'statement', message: `use ${name}`, python: `{{${name}}}.use()`}}});
+  const categories = installDeclared(Blockly, python, [declare('ruler'), declare('scale')]);
+  assert.deepEqual([...categories.keys()], ['Lab/Tools']);
+  assert.deepEqual(
+    categories.get('Lab/Tools').entries.map((item) => item.type),
+    ['ruler_use', 'scale_use'],
+  );
+});
+
+test('a category has one sub-category at most, and no empty name', () => {
+  for (const category of ['Movement', 'More Movement', 'Movement/More', 'Movement/More settings']) assert.equal(categoryProblem(category), null, category);
+  for (const category of ['', '/', 'Movement/', '/More', 'Movement//More', 'Movement/More/Speed', 'Movement / More', ' Movement', undefined, ['Movement', 'More']]) {
+    assert.match(categoryProblem(category) ?? '', /must be a name, or a category and its sub-category/, String(category));
+  }
+  const declare = (category) => installDeclared(Blockly, python, [{module: 'acme.deep', instances: {deep: {class: 'Deep'}}, category, blocks: {deep_block: {kind: 'statement', message: 'deep', python: '{{deep}}.go()'}}}]);
+  assert.throws(() => declare('Movement/More/Speed'), /deep_block: the category "Movement\/More\/Speed" must be a name/);
 });

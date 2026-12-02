@@ -68,7 +68,7 @@ blocks:
 
   robot_start_at_speeds:
     kind: statement
-    category: More Movement
+    category: Movement/More
     message: "start moving at %LEFT %RIGHT %% speed"
     tooltip: Start the left and right wheels at their own speeds.
     args:
@@ -77,14 +77,14 @@ blocks:
     python: "{{robot}}.start_at_speeds({{LEFT}}, {{RIGHT}})"
   robot_set_stop_mode:
     kind: statement
-    category: More Movement
+    category: Movement/More
     message: "set movement motors to %STOP at stop"
     args:
       STOP: {kind: dropdown, options: [[brake, brake], [hold position, hold], [coast, coast]]}
     python: "{{robot}}.set_stop_mode({{STOP}})"
   robot_set_acceleration:
     kind: statement
-    category: More Movement
+    category: Movement/More
     message: "set movement acceleration to %ACCELERATION"
     args:
       ACCELERATION: {kind: dropdown, options: [[slow, slow], [medium, medium], [fast, fast]]}

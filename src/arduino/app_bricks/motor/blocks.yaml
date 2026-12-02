@@ -69,7 +69,7 @@ blocks:
 
   motor_set_relative_position:
     kind: statement
-    category: More Motors
+    category: Motors/More
     message: "%PORT set relative position to %VALUE"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
@@ -77,14 +77,14 @@ blocks:
     python: "{{motor}}.set_relative_position({{PORT}}, {{VALUE}})"
   motor_relative_position:
     kind: expression
-    category: More Motors
+    category: Motors/More
     message: "%PORT relative position"
     args:
       PORT: {kind: dropdown, options: *ports}
     python: "{{motor}}.relative_position({{PORT}})"
   motor_start_at_power:
     kind: statement
-    category: More Motors
+    category: Motors/More
     message: "%PORT start motor at %POWER %% power"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
@@ -92,14 +92,14 @@ blocks:
     python: "{{motor}}.start_at_power({{PORT}}, {{POWER}})"
   motor_power:
     kind: expression
-    category: More Motors
+    category: Motors/More
     message: "%PORT power"
     args:
       PORT: {kind: dropdown, options: *ports}
     python: "{{motor}}.power({{PORT}})"
   motor_set_stop_mode:
     kind: statement
-    category: More Motors
+    category: Motors/More
     message: "%PORT set motor to %STOP at stop"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
@@ -107,7 +107,7 @@ blocks:
     python: "{{motor}}.set_stop_mode({{PORT}}, {{STOP}})"
   motor_go_to_relative_position:
     kind: statement
-    category: More Motors
+    category: Motors/More
     message: "%PORT go to relative position %POSITION at %SPEED %% speed"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}
@@ -116,7 +116,7 @@ blocks:
     python: "{{motor}}.go_to_relative_position({{PORT}}, {{POSITION}}, {{SPEED}})"
   motor_set_acceleration:
     kind: statement
-    category: More Motors
+    category: Motors/More
     message: "%PORT set acceleration to %ACCELERATION"
     args:
       PORT: {kind: dropdown, options: *ports, multiple: true}

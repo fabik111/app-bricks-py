@@ -222,6 +222,24 @@ def test_a_text_can_have_translations():
     assert tag_problem(yaml.safe_load(TRANSLATED.replace("it: Muovi in linea retta per una quantità.", '"no": Kjør rett frem.'))) is None
 
 
+def test_a_category_can_have_a_sub_category():
+    """A category is a name, or a category and its sub-category with a / between them."""
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+
+    def refused(category: object, of_block: bool = False) -> bool:
+        declaration = yaml.safe_load(TRANSLATED)
+        (declaration["blocks"]["robot_move"] if of_block else declaration)["category"] = category
+        return bool(list(validator.iter_errors(declaration)))
+
+    for category in ("Movement", "More Movement", "Movement/More", "Movement/More settings"):
+        assert not refused(category), category
+        assert not refused(category, of_block=True), category
+    for category in ("", "/", "Movement/", "/More", "Movement//More", "Movement/More/Speed", "Movement / More", " Movement", "Movement "):
+        assert refused(category), f"{category!r} is not a category"
+        assert refused(category, of_block=True), f"{category!r} is not a category"
+    assert refused(["Movement", "More"]), "a category is one text"
+
+
 EVENT_WITH_VALUES = """
 version: 1
 instances:
