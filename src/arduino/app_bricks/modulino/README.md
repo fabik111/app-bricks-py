@@ -255,7 +255,30 @@ buttons.set_on_change_callback(on_buttons)
 buttons.set_leds(True, False, True)   # LEDs A and C on
 ```
 
-A change is notified when it has been stable for the debounce time, 30 ms by default: change it with `set_debounce(ms)`. `remove_on_change_callback()` stops the notifications. The LEDs are off when the Modulino starts and after `stop()`, and `stop()` brings the debounce back to 30 ms.
+A change is notified when it has been stable for the debounce time, 30 ms by default: change it with `set_debounce(ms)`. `remove_on_change_callback()` removes the callback, and stops the notifications when no event and no `is_pressed` uses them. The LEDs are off when the Modulino starts and after `stop()`, and `stop()` brings the debounce back to 30 ms.
+
+### Events
+
+`on_press(button)` and `on_release(button)` run a function each time a button, `"A"`, `"B"` or `"C"`, is pressed or released. They work as the events of `App`: as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs. `is_pressed(button)` returns the last state notified by the board: its first call starts the notifications, so a button already held down reads as released until the first notification, after the debounce time.
+
+```python
+from arduino.app_bricks.modulino import ModulinoButtons
+from arduino.app_utils import App
+
+buttons = ModulinoButtons()
+
+@buttons.on_press("A")
+def a_pressed():
+    buttons.set_leds(True, buttons.is_pressed("B"), False)
+
+@buttons.on_release("A")
+def a_released():
+    buttons.set_leds(False, False, False)
+
+App.run()
+```
+
+The events, `is_pressed` and the callback share the notifications of the board, and can be used together. `stop()` forgets the events and the callback.
 
 ## Modulino Joystick
 

@@ -523,10 +523,20 @@ class ModulinoMovement(Modulino):
         self._unsubscribe("stop sampling")
 
 
+type ButtonName = Literal["A", "B", "C"]
+
+
 class ModulinoButtons(Modulino):
-    """Class to handle a Modulino Buttons."""
+    """Class to handle a Modulino Buttons.
+
+    The buttons are named "A", "B" and "C". The board notifies each change of the buttons: one subscription
+    serves the callback of `set_on_change_callback`, the functions of `on_press` and `on_release`, and
+    `is_pressed`, which can be used together.
+    """
 
     _TYPE = "buttons"
+    BUTTONS: tuple[str, ...] = ("A", "B", "C")
+    """The names of the buttons, in the order of the callback arguments."""
 
     def __init__(self, i2c_address: int = 0xFF, hub_port: ModulinoHubPort | None = None) -> None:
         """Initialize the ModulinoButtons with the given I2C address.
@@ -540,7 +550,20 @@ class ModulinoButtons(Modulino):
             ValueError: If `i2c_address` is out of range.
             ModulinoError: If the board can't create the Modulino.
         """
+        self._events_lock = threading.Lock()
+        self._pressed = [False, False, False]  # the last state notified, the board starts with all released
+        self._press_events: list[list[_Event]] = [[], [], []]
+        self._release_events: list[list[_Event]] = [[], [], []]
+        self._callback: Callable[[int, int, int], object] | None = None
+        self._reading = False  # is_pressed was called: the notifications keep the state up to date
+        self._subscribed = False
         super().__init__(i2c_address, hub_port)
+
+    @override
+    def stop(self) -> None:
+        with self._events_lock:
+            self._forget()
+        super().stop()
 
     def set_leds(self, led_a: bool, led_b: bool, led_c: bool) -> None:
         """Set the state of the LEDs on the ModulinoButtons.
@@ -555,11 +578,82 @@ class ModulinoButtons(Modulino):
         """
         self._call("set LEDs", "setLeds", led_a, led_b, led_c)
 
+    def is_pressed(self, button: ButtonName) -> bool:
+        """Whether a button is pressed.
+
+        The state is the last one notified by the board, so reading it doesn't reach the board. The first call
+        starts the notifications: until the first one arrives, after the debounce time, a button held down
+        reads as released.
+
+        Args:
+            button (str): "A", "B" or "C".
+
+        Returns:
+            bool: True if the button is pressed.
+
+        Raises:
+            TypeError: If `button` is not a string.
+            ValueError: If `button` is not one of "A", "B" and "C".
+            ModulinoError: If the board can't start the notifications.
+        """
+        index = self._button_index(button)
+        with self._events_lock:
+            if not self._reading:
+                self._ensure_subscribed()
+                self._reading = True
+            return self._pressed[index]
+
+    def on_press(self, button: ButtonName, handler: Handler | None = None) -> Decorator:
+        """Run a function each time a button is pressed.
+
+        Use it as a decorator, `@buttons.on_press("A")`, or as a call, `buttons.on_press("A", handler)`.
+        Several functions can be registered for the same button.
+
+        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+
+        Args:
+            button (str): "A", "B" or "C".
+            handler (callable, optional): The function to run, without arguments. Without it, use the result as a decorator.
+
+        Returns:
+            Callable: The decorator that registers a function.
+
+        Raises:
+            TypeError: If `button` is not a string or the function is not callable.
+            ValueError: If `button` is not one of "A", "B" and "C".
+            ModulinoError: If the board can't start the notifications.
+        """
+        index = self._button_index(button)
+        return _event_registration(lambda fn: self._add_event(self._press_events[index], fn), handler)
+
+    def on_release(self, button: ButtonName, handler: Handler | None = None) -> Decorator:
+        """Run a function each time a button is released.
+
+        Use it as a decorator, `@buttons.on_release("A")`, or as a call, `buttons.on_release("A", handler)`.
+        Several functions can be registered for the same button.
+
+        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+
+        Args:
+            button (str): "A", "B" or "C".
+            handler (callable, optional): The function to run, without arguments. Without it, use the result as a decorator.
+
+        Returns:
+            Callable: The decorator that registers a function.
+
+        Raises:
+            TypeError: If `button` is not a string or the function is not callable.
+            ValueError: If `button` is not one of "A", "B" and "C".
+            ModulinoError: If the board can't start the notifications.
+        """
+        index = self._button_index(button)
+        return _event_registration(lambda fn: self._add_event(self._release_events[index], fn), handler)
+
     def set_on_change_callback(self, callback: Callable[[int, int, int], object]) -> None:
         """Set the callback function to be called when a button state changes.
 
         The callback will report the current state of each button after the change event (1 pressed, 0 released).
-        The callback must accept 3 arguments: button_a, button_b, and button_c.
+        The callback must accept 3 arguments: button_a, button_b, and button_c. A new callback replaces the previous one.
 
         The callback runs on a thread of this Modulino, not on the main thread of the app, and can call
         the methods of the Modulini. The notifications are queued while it runs: if it is too slow, the oldest are dropped.
@@ -574,15 +668,67 @@ class ModulinoButtons(Modulino):
             ModulinoError: If the board can't start the notifications.
         """
         _check_callable(callback)
-        self._subscribe("set callback", callback, 10)
+        with self._events_lock:
+            self._ensure_subscribed()
+            self._callback = callback
 
     def remove_on_change_callback(self) -> None:
         """Remove the callback function for button state changes.
 
+        The functions of `on_press` and `on_release`, and `is_pressed`, keep working.
+
         Raises:
             ModulinoError: If the board can't stop the notifications.
         """
-        self._unsubscribe("remove callback")
+        with self._events_lock:
+            self._callback = None
+            if self._subscribed and not (self._reading or self._has_events()):
+                self._subscribed = False
+                self._unsubscribe("remove callback")
+
+    @staticmethod
+    def _button_index(button: object) -> int:
+        if not isinstance(button, str):
+            raise TypeError(f"button must be a string, got {type(button).__name__}")
+        if button not in ModulinoButtons.BUTTONS:
+            raise ValueError(f"button must be one of {', '.join(ModulinoButtons.BUTTONS)}, got {button!r}")
+        return ModulinoButtons.BUTTONS.index(button)
+
+    def _has_events(self) -> bool:
+        return any(self._press_events) or any(self._release_events)
+
+    def _ensure_subscribed(self) -> None:
+        """Start the notifications if they are not running, with the events lock held."""
+        if not self._subscribed:
+            self._subscribe("start the notifications", self._changed, 10)
+            self._subscribed = True
+
+    def _add_event(self, events: list[_Event], handler: Handler) -> None:
+        with self._events_lock:
+            self._ensure_subscribed()
+            events.append(_Event(handler))
+
+    def _changed(self, button_a: int, button_b: int, button_c: int) -> None:
+        """Keep the state, run the functions of the buttons that changed and call the callback, on the callback worker."""
+        pressed = [bool(button_a), bool(button_b), bool(button_c)]
+        with self._events_lock:
+            fired = [
+                event for i in range(3) if pressed[i] != self._pressed[i] for event in (self._press_events if pressed[i] else self._release_events)[i]
+            ]
+            self._pressed = pressed
+            callback = self._callback
+        for event in fired:
+            event.fire()
+        if callback is not None:
+            callback(button_a, button_b, button_c)
+
+    def _forget(self) -> None:
+        """Forget the functions, the callback and the state, with the events lock held: the board starts again from all released."""
+        for events in (*self._press_events, *self._release_events):
+            events.clear()
+        self._callback = None
+        self._pressed = [False, False, False]
+        self._reading = self._subscribed = False
 
     def set_debounce(self, ms: int) -> None:
         """Set the debounce time for button state changes.

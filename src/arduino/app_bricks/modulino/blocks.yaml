@@ -6,6 +6,8 @@ instances:
     class: ModulinoDistance
   modulino_pixels:
     class: ModulinoPixels
+  modulino_buttons:
+    class: ModulinoButtons
 # Default category of the blocks: each block puts itself in the sub-category of its Modulino kind
 category: Modulino
 
@@ -21,6 +23,9 @@ anchors:
     - [magenta, magenta, "RGBColor(255, 0, 255)"]
     - [white, white, "RGBColor(255, 255, 255)"]
   rgb_color: &rgb_color ["from arduino.app_bricks.modulino import RGBColor"]
+  buttons: &buttons [[A, A], [B, B], [C, C]]
+  # The label, the value saved in the workspace, and the bool emitted
+  on_off: &on_off [["on", "on", "True"], ["off", "off", "False"]]
 
 blocks:
   modulino_distance_distance:
@@ -82,3 +87,31 @@ blocks:
     additional_imports: *rgb_color
     # The block counts the lights from 1, the brick from 0
     python: "{{modulino_pixels}}.set_color({{LED}} - 1, {{COLOR}}, {{BRIGHTNESS}})"
+  modulino_buttons_when:
+    kind: event
+    category: Modulino/Buttons
+    message: "when Modulino Buttons %BUTTON is %ACTION"
+    tooltip: Runs the blocks below each time a button of the Modulino Buttons is pressed, or released.
+    args:
+      BUTTON: {kind: dropdown, options: *buttons}
+      # The third element is the Python emitted, the decorator method of the brick
+      ACTION: {kind: dropdown, options: [[pressed, pressed, on_press], [released, released, on_release]]}
+    python: "@{{modulino_buttons}}.{{ACTION}}({{BUTTON}})"
+  modulino_buttons_is_pressed:
+    kind: boolean
+    category: Modulino/Buttons
+    message: "Modulino Buttons %BUTTON is pressed ?"
+    tooltip: True while a button of the Modulino Buttons is held down.
+    args:
+      BUTTON: {kind: dropdown, options: *buttons}
+    python: "{{modulino_buttons}}.is_pressed({{BUTTON}})"
+  modulino_buttons_set_leds:
+    kind: statement
+    category: Modulino/Buttons
+    message: "set Modulino Buttons lights A %LED_A B %LED_B C %LED_C"
+    tooltip: Turns each light of the Modulino Buttons on or off.
+    args:
+      LED_A: {kind: dropdown, options: *on_off}
+      LED_B: {kind: dropdown, options: *on_off}
+      LED_C: {kind: dropdown, options: *on_off}
+    python: "{{modulino_buttons}}.set_leds({{LED_A}}, {{LED_B}}, {{LED_C}})"
