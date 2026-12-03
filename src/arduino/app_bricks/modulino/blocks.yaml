@@ -8,6 +8,8 @@ instances:
     class: ModulinoPixels
   modulino_buttons:
     class: ModulinoButtons
+  modulino_movement:
+    class: ModulinoMovement
 # Default category of the blocks: each block puts itself in the sub-category of its Modulino kind
 category: Modulino
 
@@ -26,6 +28,14 @@ anchors:
   buttons: &buttons [[A, A], [B, B], [C, C]]
   # The label, the value saved in the workspace, and the bool emitted
   on_off: &on_off [["on", "on", "True"], ["off", "off", "False"]]
+  # The label, the value saved in the workspace, and the field of MovementSample emitted
+  movement: &movement
+    - [acceleration X (g), x, x]
+    - [acceleration Y (g), y, y]
+    - [acceleration Z (g), z, z]
+    - [rotation speed roll (°/s), roll, roll]
+    - [rotation speed pitch (°/s), pitch, pitch]
+    - [rotation speed yaw (°/s), yaw, yaw]
 
 blocks:
   modulino_distance_distance:
@@ -115,3 +125,24 @@ blocks:
       LED_B: {kind: dropdown, options: *on_off}
       LED_C: {kind: dropdown, options: *on_off}
     python: "{{modulino_buttons}}.set_leds({{LED_A}}, {{LED_B}}, {{LED_C}})"
+  modulino_movement_value:
+    kind: expression
+    category: Modulino/Movement
+    message: "Modulino Movement %VALUE"
+    tooltip: >-
+      A reading of the Modulino Movement: the acceleration on an axis, in g (about 1 on the axis that points down),
+      or how fast it turns around an axis, in degrees per second.
+    args:
+      VALUE: {kind: dropdown, options: *movement}
+    python: "{{modulino_movement}}.get_sample().{{VALUE}}"
+  modulino_movement_is:
+    kind: boolean
+    category: Modulino/Movement
+    message: "Modulino Movement %VALUE is %COMPARATOR %NUMBER ?"
+    tooltip: Compares a reading of the Modulino Movement with a number.
+    args:
+      VALUE: {kind: dropdown, options: *movement}
+      # The third element is the Python emitted, the comparison operator, not the quoted value
+      COMPARATOR: {kind: dropdown, options: [[greater than, ">", ">"], [less than, "<", "<"]]}
+      NUMBER: {kind: number, value: 0.5}
+    python: "{{modulino_movement}}.get_sample().{{VALUE}} {{COMPARATOR}} {{NUMBER}}"
