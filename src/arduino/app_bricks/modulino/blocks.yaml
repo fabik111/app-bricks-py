@@ -6,6 +6,7 @@ instances:
     class: ModulinoDistance
   modulino_pixels:
     class: ModulinoPixels
+# Default category of the blocks: each block puts itself in the sub-category of its Modulino kind
 category: Modulino
 
 anchors:
@@ -24,6 +25,7 @@ anchors:
 blocks:
   modulino_distance_distance:
     kind: expression
+    category: Modulino/Distance
     message: "Modulino Distance in %UNIT"
     tooltip: How far the nearest object is from the Modulino Distance. Not a number when nothing is in range.
     args:
@@ -31,6 +33,7 @@ blocks:
     python: "{{modulino_distance}}.get_distance({{UNIT}})"
   modulino_distance_is:
     kind: boolean
+    category: Modulino/Distance
     message: "Modulino Distance is %COMPARATOR %VALUE %UNIT ?"
     tooltip: Compares the distance of the nearest object with a value. False when nothing is in range.
     args:
@@ -41,6 +44,7 @@ blocks:
     python: "{{modulino_distance}}.get_distance({{UNIT}}) {{COMPARATOR}} {{VALUE}}"
   modulino_distance_when:
     kind: event
+    category: Modulino/Distance
     message: "when Modulino Distance is %COMPARATOR %VALUE %UNIT"
     tooltip: >-
       Runs the blocks below when something comes closer than the value, or goes farther than it.
@@ -53,6 +57,7 @@ blocks:
     python: "@{{modulino_distance}}.{{COMPARATOR}}({{VALUE}}, {{UNIT}})"
   modulino_pixels_show:
     kind: statement
+    category: Modulino/Pixels
     message: "show %COLOR on Modulino Pixels"
     tooltip: Turns all the lights of the Modulino Pixels to a colour, at 25 % brightness.
     args:
@@ -61,11 +66,13 @@ blocks:
     python: "{{modulino_pixels}}.set_all_colors({{COLOR}})"
   modulino_pixels_off:
     kind: statement
+    category: Modulino/Pixels
     message: "Modulino Pixels off"
     tooltip: Turns all the lights of the Modulino Pixels off.
     python: "{{modulino_pixels}}.clear_all_pixels()"
   modulino_pixels_set:
     kind: statement
+    category: Modulino/Pixels
     message: "set Modulino Pixels light %LED to %COLOR at %BRIGHTNESS %% brightness"
     tooltip: Turns one light of the Modulino Pixels, from 1 to 8, to a colour and a brightness from 0 to 100 %.
     args:
