@@ -12,6 +12,12 @@ instances:
     class: ModulinoMovement
   modulino_light:
     class: ModulinoLight
+  modulino_thermo:
+    class: ModulinoThermo
+  modulino_latch_relay:
+    class: ModulinoLatchRelay
+  modulino_vibro:
+    class: ModulinoVibro
 # Default category of the blocks: each block puts itself in the sub-category of its Modulino kind
 category: Modulino
 
@@ -47,6 +53,16 @@ anchors:
     - [cyan, cyan]
     - [magenta, magenta]
     - [white, white]
+  # The label, the value saved in the workspace, and the comparison operator emitted
+  greater_less: &greater_less [[greater than, ">", ">"], [less than, "<", "<"]]
+  # The label, the value saved in the workspace, and the power level of ModulinoVibro emitted
+  vibro_power: &vibro_power
+    - [gentle, gentle, ModulinoVibro.GENTLE]
+    - [moderate, moderate, ModulinoVibro.MODERATE]
+    - [medium, medium, ModulinoVibro.MEDIUM]
+    - [intense, intense, ModulinoVibro.INTENSE]
+    - [powerful, powerful, ModulinoVibro.POWERFUL]
+    - [maximum, maximum, ModulinoVibro.MAXIMUM]
 
 blocks:
   modulino_distance_distance:
@@ -194,3 +210,68 @@ blocks:
     args:
       COLOR: {kind: dropdown, options: *color_names}
     python: "@{{modulino_light}}.on_color({{COLOR}})"
+  modulino_thermo_temperature:
+    kind: expression
+    category: Modulino/Thermo
+    message: "Modulino Thermo temperature in °C"
+    tooltip: The temperature that the Modulino Thermo measures, in °C.
+    python: "{{modulino_thermo}}.get_temperature()"
+  modulino_thermo_temperature_is:
+    kind: boolean
+    category: Modulino/Thermo
+    message: "Modulino Thermo temperature is %COMPARATOR %VALUE °C ?"
+    tooltip: Compares the temperature that the Modulino Thermo measures, in °C, with a number.
+    args:
+      COMPARATOR: {kind: dropdown, options: *greater_less}
+      VALUE: {kind: number, value: 20}
+    python: "{{modulino_thermo}}.get_temperature() {{COMPARATOR}} {{VALUE}}"
+  modulino_thermo_humidity:
+    kind: expression
+    category: Modulino/Thermo
+    message: "Modulino Thermo humidity in %%"
+    tooltip: The relative humidity that the Modulino Thermo measures, in %.
+    python: "{{modulino_thermo}}.get_humidity()"
+  modulino_thermo_humidity_is:
+    kind: boolean
+    category: Modulino/Thermo
+    message: "Modulino Thermo humidity is %COMPARATOR %VALUE %% ?"
+    tooltip: Compares the relative humidity that the Modulino Thermo measures, in %, with a number.
+    args:
+      COMPARATOR: {kind: dropdown, options: *greater_less}
+      VALUE: {kind: number, value: 50}
+    python: "{{modulino_thermo}}.get_humidity() {{COMPARATOR}} {{VALUE}}"
+  modulino_latch_relay_turn:
+    kind: statement
+    category: Modulino/Latch Relay
+    message: "turn Modulino Latch Relay %STATE"
+    tooltip: >-
+      Turns the Modulino Latch Relay on (closes the circuit) or off (opens it).
+      The relay stays where it is when the app stops, and also without power.
+    args:
+      # The third element is the Python emitted, the method of the brick
+      STATE: {kind: dropdown, options: [["on", "on", set], ["off", "off", reset]]}
+    python: "{{modulino_latch_relay}}.{{STATE}}()"
+  modulino_latch_relay_is_on:
+    kind: boolean
+    category: Modulino/Latch Relay
+    message: "Modulino Latch Relay is on ?"
+    tooltip: >-
+      True when the Modulino Latch Relay is on. False when it is off, and after the power on
+      until the app turns it on or off: then the relay does not know where it is.
+    python: "{{modulino_latch_relay}}.get_status() == ModulinoLatchRelay.ON"
+  modulino_vibro_vibrate:
+    kind: statement
+    category: Modulino/Vibro
+    message: "Modulino Vibro vibrate %POWER for %SECONDS seconds"
+    tooltip: Makes the Modulino Vibro vibrate, and waits until it stops.
+    args:
+      POWER: {kind: dropdown, options: *vibro_power, value: maximum}
+      SECONDS: {kind: number, value: 1}
+    # The block counts seconds, the brick milliseconds. The parentheses keep a sum in the socket together.
+    python: "{{modulino_vibro}}.on(int(({{SECONDS}}) * 1000), {{POWER}}, block=True)"
+  modulino_vibro_stop:
+    kind: statement
+    category: Modulino/Vibro
+    message: "Modulino Vibro stop"
+    tooltip: Stops the Modulino Vibro.
+    python: "{{modulino_vibro}}.off()"
