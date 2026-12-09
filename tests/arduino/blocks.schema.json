@@ -263,7 +263,7 @@
           "description": "dropdown: a menu. number, string, boolean: sockets. text: a text field on the block."
         },
         "value": {
-          "description": "What the argument starts with. For a required socket, also what is emitted when the socket is empty."
+          "description": "What the argument starts with. For a socket that is not optional, also what is emitted when the socket is empty."
         },
         "options": {
           "type": "array",
@@ -302,9 +302,9 @@
           "type": "boolean",
           "description": "Dropdown only: true selects several choices; the value is then a list."
         },
-        "required": {
+        "optional": {
           "type": "boolean",
-          "description": "True by default. False leaves the argument out of the call when it is empty; the template must then pass it by keyword."
+          "description": "True: the argument is left out of the call when it is empty, so the default of the Python applies; the template must then pass it by keyword."
         }
       },
       "allOf": [
@@ -344,12 +344,12 @@
               },
               "if": {
                 "properties": {
-                  "required": {
-                    "const": false
+                  "optional": {
+                    "const": true
                   }
                 },
                 "required": [
-                  "required"
+                  "optional"
                 ]
               },
               "else": {
@@ -368,8 +368,8 @@
                     "number"
                   ]
                 },
-                "required": {
-                  "const": true
+                "optional": {
+                  "const": false
                 }
               }
             }
@@ -423,12 +423,12 @@
             },
             "if": {
               "properties": {
-                "required": {
-                  "const": false
+                "optional": {
+                  "const": true
                 }
               },
               "required": [
-                "required"
+                "optional"
               ]
             },
             "then": {

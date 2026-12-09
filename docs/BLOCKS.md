@@ -136,7 +136,7 @@ An argument can also have these keys:
 | `value` | The default of the argument. |
 | `options` | The choices of a dropdown, see [Dropdowns](#dropdowns). A dropdown must have it. |
 | `multiple` | `true` lets a dropdown select several options, see [Several options](#several-options). |
-| `required` | `false` leaves an empty argument out of the call, see [Arguments that are not required](#arguments-that-are-not-required). The default is `true`. |
+| `optional` | `true` leaves an empty argument out of the call, see [Optional arguments](#optional-arguments). |
 
 The meaning of `value` follows the kind:
 
@@ -162,11 +162,11 @@ The Python generated is the value alone when one option is selected, `"A"`, and 
 
 The list follows the order of the options, not the order in which the user selected them. For an ordered choice, such as a left port and a right port, use one dropdown for each position.
 
-### Arguments that are not required
+### Optional arguments
 
-An argument is required by default: it is always in the generated call.
+An argument is always in the generated call, unless it is optional.
 
-With `required: false`, an argument that is empty is left out of the call, so the default of the Python method applies. Empty means no option selected, nothing in the socket, or no text. Two rules apply:
+With `optional: true`, an argument that is empty is left out of the call, so the default of the Python method applies. Empty means no option selected, nothing in the socket, or no text. Two rules apply:
 
 - The template must pass the argument by keyword, after the positional arguments.
 - A dropdown must also have `multiple: true`, because a dropdown that selects one option always has a value.
@@ -180,13 +180,13 @@ blocks:
     message: "play note %NOTE for %DURATION seconds"
     args:
       NOTE: {kind: number, value: 60}
-      DURATION: {kind: number, required: false}
+      DURATION: {kind: number, optional: true}
     python: "{{wave_generator}}.play_note({{NOTE}}, seconds={{DURATION}})"
 ```
 
 This block generates `wave_generator.play_note(60)` when the duration is empty, and `wave_generator.play_note(60, seconds=2)` when it holds `2`.
 
-Without `value`, an argument that is not required starts empty. With `value`, it starts with that default, and the user can remove it. A `boolean` that is not required cannot have a `value`, because its socket always starts empty.
+Without `value`, an optional argument starts empty. With `value`, it starts with that default, and the user can remove it. An optional `boolean` cannot have a `value`, because its socket always starts empty.
 
 ## Events
 
@@ -300,6 +300,6 @@ The test validates each file, and the framework file, against the schema. It als
 - The label of a block names its `args` and its `values`, and nothing else, in each of its translations.
 - A language tag is a text, not a word that YAML reads as true or false.
 - A template uses only the arguments of its block and the instances of its file. It does not use a value.
-- An argument that is not required is passed by keyword, after the positional arguments.
+- An optional argument is passed by keyword, after the positional arguments.
 - A block type and an instance name are declared once in the library.
 - Every instance is used by a block.

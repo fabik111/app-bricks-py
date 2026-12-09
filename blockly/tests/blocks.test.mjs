@@ -19,7 +19,7 @@ import {loadDeclarations} from '../tools/declarations.mjs';
 
 Blockly.setLocale(En);
 const declarations = loadDeclarations();
-// A block that no brick declares, to test the arguments that are not required
+// A block that no brick declares, to test the optional arguments
 const optional = {
   module: 'test.optional',
   instances: {say: {class: 'say', static: true}},
@@ -30,11 +30,11 @@ const optional = {
       message: 'say %TEXT to %PORTS %TIMES times loud %LOUD note %NOTE pause %PAUSE',
       args: {
         TEXT: {kind: 'text', value: 'hi'},
-        PORTS: {kind: 'dropdown', options: [['a', 'A'], ['b', 'B']], multiple: true, required: false},
-        TIMES: {kind: 'number', required: false},
-        LOUD: {kind: 'boolean', required: false},
-        NOTE: {kind: 'text', required: false},
-        PAUSE: {kind: 'number', required: false, value: 2},
+        PORTS: {kind: 'dropdown', options: [['a', 'A'], ['b', 'B']], multiple: true, optional: true},
+        TIMES: {kind: 'number', optional: true},
+        LOUD: {kind: 'boolean', optional: true},
+        NOTE: {kind: 'text', optional: true},
+        PAUSE: {kind: 'number', optional: true, value: 2},
       },
       python: '{{say}}({{TEXT}}, ports={{PORTS}}, times={{TIMES}}, loud={{LOUD}}, note={{NOTE}}, pause={{PAUSE}})',
     },
@@ -56,8 +56,8 @@ test('the framework file of the library declares how an app runs, and comes firs
 });
 
 test('an argument has a kind, a default value and, for a dropdown, options', () => {
-  assert.deepEqual(argument('b', 'N', {kind: 'number'}), {kind: 'number', required: true, value: 0, fallback: '0'});
-  assert.deepEqual(argument('b', 'N', {kind: 'number', value: 17.5}), {kind: 'number', required: true, value: 17.5, fallback: '17.5'});
+  assert.deepEqual(argument('b', 'N', {kind: 'number'}), {kind: 'number', optional: false, value: 0, fallback: '0'});
+  assert.deepEqual(argument('b', 'N', {kind: 'number', value: 17.5}), {kind: 'number', optional: false, value: 17.5, fallback: '17.5'});
   assert.equal(argument('b', 'B', {kind: 'boolean'}).fallback, 'False');
   assert.equal(argument('b', 'B', {kind: 'boolean', value: true}).fallback, 'True');
   assert.equal(argument('b', 'T', {kind: 'text'}).value, '');
@@ -74,13 +74,13 @@ test('a multiple dropdown has a list of options as its value', () => {
   assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: [3, 9]}).value, ['9', '3']);
   assert.equal(argument('b', 'D', {kind: 'dropdown', options, multiple: false}).value, '9');
   assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: 3}), /b: argument D selects several options, so its value must be a list/);
-  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: []}), /b: argument D is required, so its value must select at least one option/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: []}), /b: argument D is not optional, so its value must select at least one option/);
   assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: true, value: [9, 7]}), /b: argument D has the value 7, which is not one of its options/);
   assert.throws(() => argument('b', 'N', {kind: 'number', multiple: true}), /b: argument N can set multiple, true or false, only on a dropdown/);
   assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, multiple: 'yes'}), /b: argument D can set multiple/);
 });
 
-test('a selection of several options keeps their order and, when required, never becomes empty', () => {
+test('a selection of several options keeps their order and never becomes empty, unless the argument is optional', () => {
   const options = [['a', 'A'], ['b', 'B'], ['c', 'C']];
   assert.deepEqual(normalise(options, ['C', 'A', 'C']), ['A', 'C']);
   assert.deepEqual(normalise(options, 'B'), ['B']);
@@ -88,25 +88,25 @@ test('a selection of several options keeps their order and, when required, never
   assert.deepEqual(toggle(options, ['B'], 'A'), ['A', 'B']);
   assert.deepEqual(toggle(options, ['A', 'B'], 'A'), ['B']);
   assert.deepEqual(toggle(options, ['B'], 'B'), ['B']);
-  assert.deepEqual(toggle(options, ['B'], 'B', false), []);
+  assert.deepEqual(toggle(options, ['B'], 'B', true), []);
   assert.deepEqual(selectAll(options), ['A', 'B', 'C']);
   assert.equal(selectionText(options, ['A', 'C']), 'a, c');
   assert.equal(selectionText(options, []), 'none');
 });
 
-test('an argument that is not required starts empty and can stay empty', () => {
+test('an optional argument starts empty and can stay empty', () => {
   const options = [['red', 9], ['blue', 3]];
-  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, required: false}).value, []);
-  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, required: false, value: [3]}).value, ['3']);
-  assert.deepEqual(argument('b', 'N', {kind: 'number', required: false}), {kind: 'number', required: false, value: null, fallback: null});
-  assert.equal(argument('b', 'N', {kind: 'number', required: false, value: 0}).value, 0);
-  assert.equal(argument('b', 'B', {kind: 'boolean', required: false}).fallback, null);
-  assert.throws(() => argument('b', 'N', {kind: 'number', required: 'no'}), /b: argument N can set required to true or false only/);
-  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, required: false}), /b: argument D always has a value, so it cannot set required to false/);
-  assert.equal(argument('b', 'D', {kind: 'dropdown', options, required: true}).required, true);
+  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, optional: true}).value, []);
+  assert.deepEqual(argument('b', 'D', {kind: 'dropdown', options, multiple: true, optional: true, value: [3]}).value, ['3']);
+  assert.deepEqual(argument('b', 'N', {kind: 'number', optional: true}), {kind: 'number', optional: true, value: null, fallback: null});
+  assert.equal(argument('b', 'N', {kind: 'number', optional: true, value: 0}).value, 0);
+  assert.equal(argument('b', 'B', {kind: 'boolean', optional: true}).fallback, null);
+  assert.throws(() => argument('b', 'N', {kind: 'number', optional: 'no'}), /b: argument N can set optional to true or false only/);
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, optional: true}), /b: argument D always has a value, so it cannot be optional/);
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options, optional: false}).optional, false);
 });
 
-test('an empty argument that is not required is removed from the call with its comma', () => {
+test('an empty optional argument is removed from the call with its comma', () => {
   const template = 'f({{X}}, a={{A}}, b={{B}}, c={{C}})';
   assert.equal(withoutArguments(template, []), template);
   assert.equal(withoutArguments(template, ['A']), 'f({{X}}, b={{B}}, c={{C}})');
@@ -118,7 +118,7 @@ test('an empty argument that is not required is removed from the call with its c
   assert.equal(withoutArguments('f(a = {{ A }})', ['A']), 'f()');
 });
 
-test('an argument that is not required must be a keyword argument after the positional ones', () => {
+test('an optional argument must be a keyword argument after the positional ones', () => {
   assert.equal(optionalProblem('f({{X}}, a={{A}}, b={{B}})', 'A'), null);
   assert.equal(optionalProblem('f(g({{X}}, [1, 2]), a={{A}}, b="x, y")', 'A'), null);
   assert.match(optionalProblem('f({{A}}, b={{B}})', 'A'), /must be a keyword argument of a call, as name=\{\{A\}\}/);
@@ -127,7 +127,7 @@ test('an argument that is not required must be a keyword argument after the posi
   assert.match(optionalProblem('f(a={{A}}, x == 1)', 'A'), /must come after the positional arguments/);
 });
 
-test('a number that is not required starts with a value that can be removed', () => {
+test('an optional number starts with a value that can be removed', () => {
   const find = (items) => (items || []).reduce((found, item) => found || (item.type === 'test_say' ? item : find(item.contents)), null);
   const {kind, ...state} = find(toolbox.contents);
   // The default is a block, not a shadow, and the number without a value has nothing in its socket
@@ -146,7 +146,7 @@ test('a number that is not required starts with a value that can be removed', ()
   }
 });
 
-test('the program leaves out the empty arguments that are not required', () => {
+test('the program leaves out the empty optional arguments', () => {
   const say = (state) => {
     const workspace = new Blockly.Workspace();
     try {
@@ -173,7 +173,7 @@ test('the field of a multiple dropdown holds a list and saves it in the workspac
     field.setValue(['C', 'A']);
     assert.deepEqual(field.getValue(), ['A', 'C']);
     assert.equal(field.getText(), 'A, C');
-    // A value with no valid option is refused and the selection stays; so is an empty one, as the field is required
+    // A value with no valid option is refused and the selection stays; so is an empty one, as the field is not optional
     field.setValue([]);
     field.setValue(['Z']);
     assert.deepEqual(field.getValue(), ['A', 'C']);
@@ -182,7 +182,7 @@ test('the field of a multiple dropdown holds a list and saves it in the workspac
     field.setValue(['A', 'C']);
     assert.equal(field.getValue(), before);
     assert.deepEqual(Blockly.serialization.blocks.save(block).fields.PORT, ['A', 'C']);
-    // A field that is not required starts empty, can be emptied again and still refuses unknown values
+    // An optional field starts empty, can be emptied again and still refuses unknown values
     const optionalField = workspace.newBlock('test_say').getField('PORTS');
     assert.deepEqual(optionalField.getValue(), []);
     assert.equal(optionalField.getText(), 'none');

@@ -42,7 +42,7 @@ const DECLARATION = {
         PORT: {kind: 'dropdown', options: [['3', '3', '3'], ['4', '4', '4']]},
         COMPARATOR: {kind: 'dropdown', options: [['closer than', 'closer', 'when_closer_than'], ['farther than', 'farther', 'when_farther_than']]},
         VALUE: {kind: 'number', value: 20},
-        DEBOUNCE: {kind: 'number', required: false},
+        DEBOUNCE: {kind: 'number', optional: true},
       },
       python: '@{{rover}}.distance_sensor({{PORT}}).{{COMPARATOR}}({{VALUE}}, debounce={{DEBOUNCE}})',
     },
@@ -135,10 +135,10 @@ test('a text socket has a default as a number socket does', () => {
   const rover = toolbox.contents.find((category) => category.name === 'Rover');
   const entry = rover.contents.find((item) => item.type === 'rover_weather');
   assert.deepEqual(entry.inputs, {CITY: {shadow: {type: 'text', fields: {TEXT: 'Turin'}}}});
-  assert.deepEqual(argument('b', 'T', {kind: 'string', value: 'hi'}), {kind: 'string', required: true, value: 'hi', fallback: '"hi"'});
-  assert.deepEqual(argument('b', 'T', {kind: 'string', required: false}), {kind: 'string', required: false, value: null, fallback: null});
+  assert.deepEqual(argument('b', 'T', {kind: 'string', value: 'hi'}), {kind: 'string', optional: false, value: 'hi', fallback: '"hi"'});
+  assert.deepEqual(argument('b', 'T', {kind: 'string', optional: true}), {kind: 'string', optional: true, value: null, fallback: null});
   assert.throws(() => argument('b', 'T', {kind: 'string', value: 3}), /b: argument T has the value 3, which is not a text/);
-  assert.throws(() => argument('b', 'T', {kind: 'boolean', required: false, value: true}), /b: argument T is a boolean that is not required, so it cannot have a value/);
+  assert.throws(() => argument('b', 'T', {kind: 'boolean', optional: true, value: true}), /b: argument T is an optional boolean, so it cannot have a value/);
 });
 
 test('the stack of an event is a function under the decorator of the block, named after the block type', () => {
@@ -150,7 +150,7 @@ test('the stack of an event is a function under the decorator of the block, name
   assert.match(code, /^App\.run\(\)$/m);
 });
 
-test('a menu picks the method of the decorator, and an argument that is not required is left out of it', () => {
+test('a menu picks the method of the decorator, and an optional argument is left out of it', () => {
   const code = generate([
     {
       type: 'rover_when_closer',

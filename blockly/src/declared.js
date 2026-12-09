@@ -24,7 +24,7 @@
 //       message: "%PORT run %DIRECTION for %VALUE %UNIT"   %NAME marks an argument, %% a literal percent
 //       tooltip: ...
 //       args:                          each argument has a kind and an optional value, its default
-//                                      required: false leaves an empty argument out of the call, see docs/BLOCKS.md
+//                                      optional: true leaves an empty argument out of the call, see docs/BLOCKS.md
 //         PORT: {kind: dropdown, options: [[label, value], [label, value, code]], value: B}
 //                                      a menu; code is emitted verbatim instead of "value", the first option is the default
 //         PORTS: {kind: dropdown, options: [...], multiple: true, value: [A, B]}
@@ -67,8 +67,8 @@ export function installDeclared(Blockly, python, declarations) {
       const template = spec.python;
       if (typeof template !== 'string' || template.startsWith('@') !== (spec.kind === 'event')) throw new Error(`${type}: python is one line of Python, a decorator with its @ for an event only`);
       for (const [name, arg] of Object.entries(args)) {
-        const problem = !arg.required && optionalProblem(template, name);
-        if (problem) throw new Error(`${type}: argument ${name} is not required, so in the template it ${problem}`);
+        const problem = arg.optional && optionalProblem(template, name);
+        if (problem) throw new Error(`${type}: argument ${name} is optional, so in the template it ${problem}`);
       }
       // The colour comes from the palette of the editor, by category
       const name = spec.category || declaration.category;
@@ -116,45 +116,45 @@ export function argument(type, name, arg) {
   const where = `${type}: argument ${name}`;
   if (!arg || !ARGUMENT_KINDS.includes(arg.kind)) throw new Error(`${where} needs a kind, one of ${ARGUMENT_KINDS.join(', ')}`);
   if (arg.multiple !== undefined && (arg.kind !== 'dropdown' || typeof arg.multiple !== 'boolean')) throw new Error(`${where} can set multiple, true or false, only on a dropdown`);
-  if (arg.required !== undefined && typeof arg.required !== 'boolean') throw new Error(`${where} can set required to true or false only`);
-  // A required argument is always in the call; an optional one is left out of it when it is empty
-  const required = arg.required !== false;
+  if (arg.optional !== undefined && typeof arg.optional !== 'boolean') throw new Error(`${where} can set optional to true or false only`);
+  // An optional argument is left out of the call when it is empty; any other one is always in the call
+  const optional = arg.optional === true;
   // A dropdown that selects one option always has a value, so it could never be left out
-  if (!required && arg.kind === 'dropdown' && !arg.multiple) throw new Error(`${where} always has a value, so it cannot set required to false; only a multiple dropdown can`);
+  if (optional && arg.kind === 'dropdown' && !arg.multiple) throw new Error(`${where} always has a value, so it cannot be optional; only a multiple dropdown can`);
   if (arg.kind === 'dropdown') {
     if (!Array.isArray(arg.options) || !arg.options.length) throw new Error(`${where} needs options, a list of [label, value] or [label, value, code]`);
     const options = arg.options.map((option) => option.map(String));
     const unknown = (value) => new Error(`${where} has the value ${value}, which is not one of its options`);
     if (arg.multiple) {
       // The value is the list of the options selected at first, kept in the order of the options
-      const wanted = arg.value === undefined ? (required ? [options[0][1]] : []) : arg.value;
+      const wanted = arg.value === undefined ? (optional ? [] : [options[0][1]]) : arg.value;
       if (!Array.isArray(wanted)) throw new Error(`${where} selects several options, so its value must be a list of them`);
-      if (!wanted.length && required) throw new Error(`${where} is required, so its value must select at least one option`);
+      if (!wanted.length && !optional) throw new Error(`${where} is not optional, so its value must select at least one option`);
       for (const value of wanted) if (!options.some((option) => option[1] === String(value))) throw unknown(value);
-      return {kind: 'dropdown', multiple: true, required, options, value: normalise(options, wanted)};
+      return {kind: 'dropdown', multiple: true, optional, options, value: normalise(options, wanted)};
     }
     const value = arg.value === undefined ? options[0][1] : String(arg.value);
     if (!options.some((option) => option[1] === value)) throw unknown(value);
-    return {kind: 'dropdown', multiple: false, required, options, value};
+    return {kind: 'dropdown', multiple: false, optional, options, value};
   }
   if (arg.kind === 'number') {
-    // A number that is not required starts with an empty socket, or with its value in a block that can be removed
-    const value = arg.value ?? (required ? 0 : null);
+    // An optional number starts with an empty socket, or with its value in a block that can be removed
+    const value = arg.value ?? (optional ? null : 0);
     if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) throw new Error(`${where} has the value ${value}, which is not a number`);
-    // The fallback is the Python emitted when nothing is plugged into the socket of a required argument
-    return {kind: 'number', required, value, fallback: required ? String(value) : null};
+    // The fallback is the Python emitted when nothing is plugged into the socket of an argument that is not optional
+    return {kind: 'number', optional, value, fallback: optional ? null : String(value)};
   }
   if (arg.kind === 'string') {
     // As a number: an optional text without a value starts with an empty socket
-    const value = arg.value ?? (required ? '' : null);
+    const value = arg.value ?? (optional ? null : '');
     if (value !== null && typeof value !== 'string') throw new Error(`${where} has the value ${value}, which is not a text`);
-    return {kind: 'string', required, value, fallback: required ? JSON.stringify(value) : null};
+    return {kind: 'string', optional, value, fallback: optional ? null : JSON.stringify(value)};
   }
   if (arg.kind === 'boolean') {
-    if (!required && arg.value !== undefined) throw new Error(`${where} is a boolean that is not required, so it cannot have a value`);
-    return {kind: 'boolean', required, value: Boolean(arg.value), fallback: required ? (arg.value ? 'True' : 'False') : null};
+    if (optional && arg.value !== undefined) throw new Error(`${where} is an optional boolean, so it cannot have a value`);
+    return {kind: 'boolean', optional, value: Boolean(arg.value), fallback: optional ? null : arg.value ? 'True' : 'False'};
   }
-  return {kind: 'text', required, value: String(arg.value ?? '')};
+  return {kind: 'text', optional, value: String(arg.value ?? '')};
 }
 
 /** Why an optional argument cannot be left out of the calls of a template, or null when it can. */
@@ -227,7 +227,7 @@ function blockDefinition(type, spec, args, values, colour) {
 
 function argDefinition(name, arg) {
   const options = arg.kind === 'dropdown' && arg.options.map(([label, value]) => [label, value]);
-  if (arg.kind === 'dropdown' && arg.multiple) return {type: MULTIPLE_DROPDOWN, name, options, value: arg.value, required: arg.required};
+  if (arg.kind === 'dropdown' && arg.multiple) return {type: MULTIPLE_DROPDOWN, name, options, value: arg.value, optional: arg.optional};
   if (arg.kind === 'dropdown') return {type: 'field_dropdown', name, options};
   if (arg.kind === 'number') return {type: 'input_value', name, check: 'Number'};
   if (arg.kind === 'string') return {type: 'input_value', name, check: 'String'};
@@ -249,14 +249,14 @@ function blockGenerator(spec, args, instances, declaration, Order) {
         };
         const value = block.getFieldValue(name);
         if (!arg.multiple) return code(value);
-        // No option is left out of the call when the argument is not required
-        if (!value.length && !arg.required) return null;
+        // No option is left out of the call when the argument is optional
+        if (!value.length && arg.optional) return null;
         // One option is its value alone; several are a Python list, in the order of the options
         return value.length === 1 ? code(value[0]) : `[${value.map(code).join(', ')}]`;
       }
       if (arg.kind === 'text') {
         const text = block.getFieldValue(name);
-        return text || arg.required ? JSON.stringify(text) : null;
+        return text || !arg.optional ? JSON.stringify(text) : null;
       }
       return generator.valueToCode(block, name, Order.NONE) || arg.fallback;
     };
@@ -298,12 +298,12 @@ function toolboxEntry(type, args, values, order) {
       continue;
     }
     const arg = args[name];
-    // A required number is a shadow, which cannot be removed; one that is not required is a block that can
+    // An optional number is a block, which can be removed; any other number is a shadow, which cannot
     const number = {type: 'math_number', fields: {NUM: arg.value}};
-    if (arg.kind === 'number' && arg.value !== null) inputs[name] = arg.required ? {shadow: number} : {block: number};
+    if (arg.kind === 'number' && arg.value !== null) inputs[name] = arg.optional ? {block: number} : {shadow: number};
     // The same for a text socket
     const text = {type: 'text', fields: {TEXT: arg.value}};
-    if (arg.kind === 'string' && arg.value !== null) inputs[name] = arg.required ? {shadow: text} : {block: text};
+    if (arg.kind === 'string' && arg.value !== null) inputs[name] = arg.optional ? {block: text} : {shadow: text};
     // The first option is already Blockly's default, so only another one is set; a multiple dropdown gets its default from its field
     if (arg.kind === 'dropdown' && !arg.multiple && arg.value !== arg.options[0][1]) fields[name] = arg.value;
   }

@@ -6,7 +6,7 @@
 
 The schema, blocks.schema.json next to this file, checks the shape of a file. docs/BLOCKS.md describes the format.
 The other tests check what a schema cannot: the label and the template of a block name its own arguments or the
-instances of its file, in every language of the label, an argument that is not required is passed by keyword, and
+instances of its file, in every language of the label, an optional argument is passed by keyword, and
 the library as a whole declares each block type and each instance name once, and one framework file.
 """
 
@@ -95,7 +95,7 @@ def arguments_after(text: str, start: int) -> list[str]:
 
 
 def optional_problem(text: str, name: str) -> str | None:
-    """Why an argument that is not required cannot be left out of the calls of a template, or None when it can.
+    """Why an optional argument cannot be left out of the calls of a template, or None when it can.
 
     The same rule as optionalProblem in blockly/src/declared.js: the editor leaves the argument out by removing
     the text `keyword={{NAME}}`, so it must be a keyword argument, after the positional ones of its call.
@@ -240,6 +240,33 @@ def test_a_category_can_have_a_sub_category():
     assert refused(["Movement", "More"]), "a category is one text"
 
 
+def test_an_argument_can_be_optional():
+    """No brick of the library has an optional argument yet, so the rules of the schema are checked on an example."""
+    validator = jsonschema.Draft202012Validator(SCHEMA)
+
+    def refused(argument: dict) -> bool:
+        declaration = yaml.safe_load(TRANSLATED)
+        declaration["blocks"]["robot_move"]["args"]["VALUE"] = argument
+        return bool(list(validator.iter_errors(declaration)))
+
+    options = [["a", "A"], ["b", "B"]]
+    for argument in (
+        {"kind": "number", "optional": True},
+        {"kind": "number", "optional": True, "value": 2},
+        {"kind": "number", "optional": False},
+        {"kind": "string", "optional": True},
+        {"kind": "text", "optional": True},
+        {"kind": "boolean", "optional": True},
+        {"kind": "dropdown", "options": options, "multiple": True, "optional": True, "value": []},
+    ):
+        assert not refused(argument), argument
+    assert refused({"kind": "number", "optional": "yes"}), "optional is true or false"
+    assert refused({"kind": "number", "required": False}), "the key is optional, not required"
+    assert refused({"kind": "boolean", "optional": True, "value": True}), "an optional boolean has no value"
+    assert refused({"kind": "dropdown", "options": options, "optional": True}), "a dropdown with one choice always has a value"
+    assert refused({"kind": "dropdown", "options": options, "multiple": True, "value": []}), "only an optional selection can start empty"
+
+
 EVENT_WITH_VALUES = """
 version: 1
 instances:
@@ -281,12 +308,12 @@ def test_an_event_can_declare_the_values_that_it_gives_to_its_stack():
 
 
 @pytest.mark.parametrize("file", FILES, ids=name_of)
-def test_arguments_that_are_not_required_are_passed_by_keyword(file):
+def test_optional_arguments_are_passed_by_keyword(file):
     for block_type, block in DECLARATIONS[file]["blocks"].items():
         for name, argument in block.get("args", {}).items():
-            if argument.get("required") is False:
+            if argument.get("optional") is True:
                 problem = optional_problem(block["python"], name)
-                assert problem is None, f"{block_type}: argument {name} is not required, so in the template it {problem}"
+                assert problem is None, f"{block_type}: argument {name} is optional, so in the template it {problem}"
 
 
 # The same cases the editor is tested with, so that the two implementations of the rule agree
