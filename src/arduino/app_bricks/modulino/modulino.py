@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, Literal, NamedTuple, override
 
 from arduino.app_utils import AppError, Bridge, Logger, brick
-from arduino.app_utils.app_events import Decorator, Handler, _spawn
+from arduino.app_utils.app_events import BrickEvent, Decorator, Handler
 from arduino.app_utils.ledmatrix import MODULINO_MATRIX, Frame, FrameDesigner
 
 _CONNECT_HINT = (
@@ -126,29 +126,14 @@ class _CallbackWorker:
                 logger.exception(f"modulino {self._name}: the callback raised an exception")
 
 
-class _Event:
-    """A function registered with an event decorator of a Modulino, such as `ModulinoDistance.on_closer_than`.
+def _event_registration(add: Callable[[Handler], None], handler: Handler | None) -> Decorator:
+    """Registers the handler when it is given, and returns the decorator that registers one, as `BrickEvent.on` does.
 
-    It runs as the events of App do: in a thread of its own, with an exception logged and `App.stop()` ending it
-    quietly, and not again while it still runs (the event is then skipped). `fire()` is called by the callback
-    worker of the Modulino, one notification at a time, so it never waits for the function.
+    The events of the Modulini are made with `brick.event()`, which runs each function. `add` registers the function
+    on the event first, then sets up the board: a function that the event refuses changes nothing on the board.
     """
 
-    def __init__(self, handler: Handler) -> None:
-        self.handler = handler
-        self._thread: threading.Thread | None = None
-
-    def fire(self) -> None:
-        if self._thread is not None and self._thread.is_alive():
-            return
-        self._thread = _spawn(self.handler)
-
-
-def _event_registration(add: Callable[[Handler], None], handler: Handler | None) -> Decorator:
-    """Registers the handler when it is given, and returns the decorator that registers one, as the events of App do."""
-
     def register(fn: Handler) -> Handler:
-        _check_callable(fn)
         add(fn)
         return fn
 
@@ -552,8 +537,8 @@ class ModulinoButtons(Modulino):
         """
         self._events_lock = threading.Lock()
         self._pressed = [False, False, False]  # the last state notified, the board starts with all released
-        self._press_events: list[list[_Event]] = [[], [], []]
-        self._release_events: list[list[_Event]] = [[], [], []]
+        self._event: BrickEvent = brick.event()  # keys (index, True) for a press, (index, False) for a release
+        self._has_events = False  # on_press or on_release was used
         self._callback: Callable[[int, int, int], object] | None = None
         self._reading = False  # is_pressed was called: the notifications keep the state up to date
         self._subscribed = False
@@ -609,7 +594,8 @@ class ModulinoButtons(Modulino):
         Use it as a decorator, `@buttons.on_press("A")`, or as a call, `buttons.on_press("A", handler)`.
         Several functions can be registered for the same button.
 
-        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+        The function runs as the events of the bricks do (`brick.event()`): in a thread of its own, not again
+        while it still runs, and not once the app is stopping.
 
         Args:
             button (str): "A", "B" or "C".
@@ -620,11 +606,11 @@ class ModulinoButtons(Modulino):
 
         Raises:
             TypeError: If `button` is not a string or the function is not callable.
-            ValueError: If `button` is not one of "A", "B" and "C".
+            ValueError: If `button` is not one of "A", "B" and "C", or the function can't be called without arguments.
             ModulinoError: If the board can't start the notifications.
         """
         index = self._button_index(button)
-        return _event_registration(lambda fn: self._add_event(self._press_events[index], fn), handler)
+        return _event_registration(lambda fn: self._add_event((index, True), fn), handler)
 
     def on_release(self, button: ButtonName, handler: Handler | None = None) -> Decorator:
         """Run a function each time a button is released.
@@ -632,7 +618,8 @@ class ModulinoButtons(Modulino):
         Use it as a decorator, `@buttons.on_release("A")`, or as a call, `buttons.on_release("A", handler)`.
         Several functions can be registered for the same button.
 
-        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+        The function runs as the events of the bricks do (`brick.event()`): in a thread of its own, not again
+        while it still runs, and not once the app is stopping.
 
         Args:
             button (str): "A", "B" or "C".
@@ -643,11 +630,11 @@ class ModulinoButtons(Modulino):
 
         Raises:
             TypeError: If `button` is not a string or the function is not callable.
-            ValueError: If `button` is not one of "A", "B" and "C".
+            ValueError: If `button` is not one of "A", "B" and "C", or the function can't be called without arguments.
             ModulinoError: If the board can't start the notifications.
         """
         index = self._button_index(button)
-        return _event_registration(lambda fn: self._add_event(self._release_events[index], fn), handler)
+        return _event_registration(lambda fn: self._add_event((index, False), fn), handler)
 
     def set_on_change_callback(self, callback: Callable[[int, int, int], object]) -> None:
         """Set the callback function to be called when a button state changes.
@@ -682,7 +669,7 @@ class ModulinoButtons(Modulino):
         """
         with self._events_lock:
             self._callback = None
-            if self._subscribed and not (self._reading or self._has_events()):
+            if self._subscribed and not (self._reading or self._has_events):
                 self._subscribed = False
                 self._unsubscribe("remove callback")
 
@@ -694,38 +681,35 @@ class ModulinoButtons(Modulino):
             raise ValueError(f"button must be one of {', '.join(ModulinoButtons.BUTTONS)}, got {button!r}")
         return ModulinoButtons.BUTTONS.index(button)
 
-    def _has_events(self) -> bool:
-        return any(self._press_events) or any(self._release_events)
-
     def _ensure_subscribed(self) -> None:
         """Start the notifications if they are not running, with the events lock held."""
         if not self._subscribed:
             self._subscribe("start the notifications", self._changed, 10)
             self._subscribed = True
 
-    def _add_event(self, events: list[_Event], handler: Handler) -> None:
+    def _add_event(self, key: tuple[int, bool], handler: Handler) -> None:
         with self._events_lock:
+            self._event.on(key, handler)
+            self._has_events = True
             self._ensure_subscribed()
-            events.append(_Event(handler))
 
     def _changed(self, button_a: int, button_b: int, button_c: int) -> None:
         """Keep the state, run the functions of the buttons that changed and call the callback, on the callback worker."""
         pressed = [bool(button_a), bool(button_b), bool(button_c)]
         with self._events_lock:
-            fired = [
-                event for i in range(3) if pressed[i] != self._pressed[i] for event in (self._press_events if pressed[i] else self._release_events)[i]
-            ]
+            changed = [(i, pressed[i]) for i in range(3) if pressed[i] != self._pressed[i]]
             self._pressed = pressed
+            event = self._event
             callback = self._callback
-        for event in fired:
-            event.fire()
+        for key in changed:
+            event.fire(key)
         if callback is not None:
             callback(button_a, button_b, button_c)
 
     def _forget(self) -> None:
         """Forget the functions, the callback and the state, with the events lock held: the board starts again from all released."""
-        for events in (*self._press_events, *self._release_events):
-            events.clear()
+        self._event = brick.event()  # a BrickEvent can't drop its functions: a new one has none
+        self._has_events = False
         self._callback = None
         self._pressed = [False, False, False]
         self._reading = self._subscribed = False
@@ -932,8 +916,8 @@ class ModulinoDistance(Modulino):
         self._events_lock = threading.Lock()
         self._closer_mm: int | None = None
         self._farther_mm: int | None = None
-        self._closer_events: list[_Event] = []
-        self._farther_events: list[_Event] = []
+        self._event: BrickEvent = brick.event()  # keys NEAR for on_closer_than, FAR for on_farther_than
+        self._events_subscribed = False
         self._has_callback = False  # set_threshold_callback is in use, the events can't be
         super().__init__(self.I2C_ADDRESS, hub_port)
 
@@ -976,7 +960,8 @@ class ModulinoDistance(Modulino):
         runs it too. Several functions can use the same value: a Modulino Distance has one threshold, so a
         different value raises `ValueError`.
 
-        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+        The function runs as the events of the bricks do (`brick.event()`): in a thread of its own, not again
+        while it still runs, and not once the app is stopping.
 
         Args:
             value (float): The distance in the unit, at least 1 mm.
@@ -988,7 +973,8 @@ class ModulinoDistance(Modulino):
 
         Raises:
             TypeError: If `value` is not a number, `unit` is not a string or the function is not callable.
-            ValueError: If `value` is below 1 mm, another value is already used, or it is above the value of `on_farther_than`.
+            ValueError: If `value` is below 1 mm, another value is already used, it is above the value of `on_farther_than`,
+                or the function can't be called without arguments.
             RuntimeError: If `set_threshold_callback` is in use.
             ModulinoError: If the board can't set the threshold or start the notifications.
         """
@@ -1005,7 +991,8 @@ class ModulinoDistance(Modulino):
         before the function can run again. Nothing near counts as far, so the function doesn't run when the
         app starts with nothing near. Several functions can use the same value, a different value raises `ValueError`.
 
-        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+        The function runs as the events of the bricks do (`brick.event()`): in a thread of its own, not again
+        while it still runs, and not once the app is stopping.
 
         Args:
             value (float): The distance in the unit, at least 1 mm.
@@ -1017,7 +1004,8 @@ class ModulinoDistance(Modulino):
 
         Raises:
             TypeError: If `value` is not a number, `unit` is not a string or the function is not callable.
-            ValueError: If `value` is below 1 mm, another value is already used, or it is below the value of `on_closer_than`.
+            ValueError: If `value` is below 1 mm, another value is already used, it is below the value of `on_closer_than`,
+                or the function can't be called without arguments.
             RuntimeError: If `set_threshold_callback` is in use.
             ModulinoError: If the board can't set the threshold or start the notifications.
         """
@@ -1050,7 +1038,7 @@ class ModulinoDistance(Modulino):
 
     def _add_event(self, handler: Handler, closer_mm: int | None = None, farther_mm: int | None = None) -> None:
         """Register the function of an event: one of `closer_mm` and `farther_mm` is given."""
-        events = self._closer_events if closer_mm is not None else self._farther_events
+        key = self.NEAR if closer_mm is not None else self.FAR
         with self._events_lock:
             if self._has_callback:
                 raise RuntimeError(f"modulino {self.name}: on_closer_than and on_farther_than can't be used with set_threshold_callback")
@@ -1060,25 +1048,25 @@ class ModulinoDistance(Modulino):
             closer_mm = closer_mm if closer_mm is not None else self._closer_mm
             farther_mm = farther_mm if farther_mm is not None else self._farther_mm
             threshold, hysteresis = self._event_threshold(closer_mm, farther_mm)
-            subscribed = bool(self._closer_events or self._farther_events)
+            # Registered before the board is set, so a function that the event refuses doesn't change the threshold
+            self._event.on(key, handler)
+            self._closer_mm, self._farther_mm = closer_mm, farther_mm
             # Sent at each registration, as the threshold can change: the board restarts from FAR
             self._command("set threshold", "setThreshold", threshold, hysteresis)
-            if not subscribed:
+            if not self._events_subscribed:
                 self._subscribe("start the events", self._fire_events, 20)  # the sensor measures every 20 ms
-            self._closer_mm, self._farther_mm = closer_mm, farther_mm
-            events.append(_Event(handler))
+                self._events_subscribed = True
 
     def _fire_events(self, state: int, _distance_mm: int, _unused: int) -> None:
         """Run the functions of the new state, on the callback worker."""
         with self._events_lock:
-            events = list(self._closer_events if state == self.NEAR else self._farther_events)
-        for event in events:
-            event.fire()
+            event = self._event
+        event.fire(state)
 
     def _forget_events(self) -> None:
         """Forget the functions of the events and the callback, with the events lock held."""
-        self._closer_events.clear()
-        self._farther_events.clear()
+        self._event = brick.event()  # a BrickEvent can't drop its functions: a new one has none
+        self._events_subscribed = False
         self._closer_mm = self._farther_mm = None
         self._has_callback = False
 
@@ -1122,7 +1110,7 @@ class ModulinoDistance(Modulino):
             callback(state, distance_mm)
 
         with self._events_lock:
-            if self._closer_events or self._farther_events:
+            if self._closer_mm is not None or self._farther_mm is not None:
                 raise RuntimeError(f"modulino {self.name}: set_threshold_callback can't be used with on_closer_than and on_farther_than")
             self._command("set threshold", "setThreshold", threshold_mm, hysteresis_mm)
             self._subscribe("set callback", handler, 20)  # the sensor measures every 20 ms
@@ -1353,7 +1341,7 @@ class ModulinoLight(Modulino):
         """
         # The board doesn't notify the color: a thread of the brick reads it while on_color is in use
         self._events_lock = threading.Lock()
-        self._color_events: dict[str, list[_Event]] = {}
+        self._color_event: BrickEvent = brick.event()  # keys: the names of COLORS
         self._poller: threading.Thread | None = None
         self._poll_stop = threading.Event()
         super().__init__(self.I2C_ADDRESS, hub_port)
@@ -1362,7 +1350,7 @@ class ModulinoLight(Modulino):
     def stop(self) -> None:
         # The polling ends before the Modulino is deleted on the board, so it doesn't read a deleted Modulino
         with self._events_lock:
-            self._color_events.clear()
+            self._color_event = brick.event()  # a BrickEvent can't drop its functions: a new one has none
             poller, self._poller = self._poller, None
         self._poll_stop.set()
         if poller is not None and poller is not threading.current_thread():
@@ -1439,7 +1427,8 @@ class ModulinoLight(Modulino):
         the color, and again only after the sensor saw another color, or none. A color already seen when the
         function is registered runs it too. Several functions can use the same color, or different colors.
 
-        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+        The function runs as the events of the bricks do (`brick.event()`): in a thread of its own, not again
+        while it still runs, and not once the app is stopping.
 
         Args:
             color (str): One of `COLORS`: "red", "green", "blue", "yellow", "cyan", "magenta" or "white".
@@ -1450,7 +1439,7 @@ class ModulinoLight(Modulino):
 
         Raises:
             TypeError: If `color` is not a string or the function is not callable.
-            ValueError: If `color` is not one of `COLORS`.
+            ValueError: If `color` is not one of `COLORS`, or the function can't be called without arguments.
         """
         if not isinstance(color, str):
             raise TypeError(f"color must be a string, got {type(color).__name__}")
@@ -1460,7 +1449,7 @@ class ModulinoLight(Modulino):
 
     def _add_color_event(self, color: str, handler: Handler) -> None:
         with self._events_lock:
-            self._color_events.setdefault(color, []).append(_Event(handler))
+            self._color_event.on(color, handler)
             if self._poller is None:
                 self._poll_stop = threading.Event()  # one per thread: a new polling never restarts a stopped one
                 self._poller = threading.Thread(target=self._poll, args=(self._poll_stop,), name=f"Modulino-{self.name}-color", daemon=True)
@@ -1483,9 +1472,9 @@ class ModulinoLight(Modulino):
             if name != last and not stop.is_set():
                 last = name
                 with self._events_lock:
-                    events = list(self._color_events.get(name, ())) if name is not None else []
-                for event in events:
-                    event.fire()
+                    event = self._color_event
+                if name is not None:
+                    event.fire(name)
             stop.wait(self.POLL_INTERVAL_S)
 
 

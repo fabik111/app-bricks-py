@@ -10,7 +10,7 @@ import threading
 import pytest
 
 from arduino.app_bricks.modulino import ModulinoDistance
-from arduino.app_utils import Bridge
+from arduino.app_utils import Bridge, app_events
 
 NAME = "distance_29"
 WAIT = 2.0  # seconds, the most a test waits for a thread
@@ -190,6 +190,24 @@ def test_a_function_does_not_run_again_while_it_runs(distance, bridge):
     assert not near.ran.wait(0.2)
     near.release.set()
     assert near.runs == 1
+
+
+def test_a_function_given_twice_runs_once(distance, bridge):
+    near = Recorder()
+    distance.on_closer_than(10, "cm", near)
+    distance.on_closer_than(10, "cm", near)
+    bridge.send(ModulinoDistance.NEAR)
+    assert near.ran.wait(WAIT)
+    threading.Event().wait(0.1)  # time for a second run, if there were one
+    assert near.runs == 1
+
+
+def test_no_function_runs_once_the_app_is_stopping(distance, bridge):
+    near = Recorder()
+    distance.on_closer_than(10, "cm", near)
+    app_events._app_stopping.set()
+    bridge.send(ModulinoDistance.NEAR)
+    assert not near.ran.wait(0.2)
 
 
 def test_a_function_that_raises_runs_again(distance, bridge):

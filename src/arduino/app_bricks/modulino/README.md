@@ -177,7 +177,7 @@ A failed measure raises `ModulinoError`.
 
 `get_color_name()` returns the name of the color seen, the nearest of `ModulinoLight.COLORS`: `"red"`, `"green"`, `"blue"`, `"yellow"`, `"cyan"`, `"magenta"` or `"white"` (the colors of the Modulino Pixels blocks), or `None` for a dark or grey color. The color is sorted by hue, saturation and lightness, with the limits of `getColorApproximate()` of the Arduino Modulino library.
 
-`on_color(color)` runs a function each time the sensor starts seeing a color. It works as the events of `App`: as a decorator, or as a call with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs. It runs again only after the sensor saw another color, or none. The board doesn't notify the color, so while a function is registered a thread of the brick reads it, every `POLL_INTERVAL_S` (0.1 s) after a measure of up to 200 ms. `stop()` ends the reading and forgets the functions.
+`on_color(color)` runs a function each time the sensor starts seeing a color. It is an event of the brick, made with `brick.event()`: use it as a decorator, or as a call with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs, and not once the app is stopping. It runs again only after the sensor saw another color, or none. The board doesn't notify the color, so while a function is registered a thread of the brick reads it, every `POLL_INTERVAL_S` (0.1 s) after a measure of up to 200 ms. `stop()` ends the reading and forgets the functions.
 
 ```python
 from arduino.app_bricks.modulino import ModulinoLight
@@ -207,7 +207,7 @@ print(distance.get_distance("cm"))
 
 ### Events
 
-`on_closer_than(value, unit="mm")` and `on_farther_than(value, unit="mm")` run a function when an object comes closer than a value, or goes farther than a value. They work as the events of `App`: as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs:
+`on_closer_than(value, unit="mm")` and `on_farther_than(value, unit="mm")` run a function when an object comes closer than a value, or goes farther than a value. They are events of the brick, made with `brick.event()`: use them as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs, and not once the app is stopping:
 
 ```python
 from arduino.app_bricks.modulino import ModulinoDistance, ModulinoBuzzer
@@ -278,7 +278,7 @@ A change is notified when it has been stable for the debounce time, 30 ms by def
 
 ### Events
 
-`on_press(button)` and `on_release(button)` run a function each time a button, `"A"`, `"B"` or `"C"`, is pressed or released. They work as the events of `App`: as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs. `is_pressed(button)` returns the last state notified by the board: its first call starts the notifications, so a button already held down reads as released until the first notification, after the debounce time.
+`on_press(button)` and `on_release(button)` run a function each time a button, `"A"`, `"B"` or `"C"`, is pressed or released. They are events of the brick, made with `brick.event()`: use them as decorators, or as calls with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs, and not once the app is stopping. `is_pressed(button)` returns the last state notified by the board: its first call starts the notifications, so a button already held down reads as released until the first notification, after the debounce time.
 
 ```python
 from arduino.app_bricks.modulino import ModulinoButtons
