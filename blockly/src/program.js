@@ -29,6 +29,8 @@ function createContext(eventCount) {
     loopMode: false,
     stacks: [], // {kind: 'decorated', name, code} or {kind: 'loop', name, setup, body}
     fromImports: new Map(), // module -> Set of names, merged into one import line per module
+    instanceNames: new Map(), // instance line without its variable -> the variable of that instance
+    userNames: new Set(), // the Python names of the variables and the functions of the user
     stdlib: new Set(),
   };
 }
@@ -49,6 +51,10 @@ export function installProgram(Blockly, python) {
   gen.init = function (workspace) {
     init.call(this, workspace);
     this.definitions_['variables'] = (this.definitions_['variables'] || '').replaceAll(' = None', ' = 0');
+    // A name of the user stays as it is, so an instance must not take it
+    const {VARIABLE, PROCEDURE} = Blockly.Names.NameType;
+    for (const variable of Blockly.Variables.allUsedVarModels(workspace)) this.arduino.ctx.userNames.add(this.nameDB_.getName(variable.getId(), VARIABLE));
+    for (const [name] of Blockly.Procedures.allProcedures(workspace).flat()) this.arduino.ctx.userNames.add(this.nameDB_.getName(name, PROCEDURE));
   };
 
   gen.arduino = {
@@ -57,12 +63,8 @@ export function installProgram(Blockly, python) {
     shell: null,
     // Block types that use an instance, which the entry point must start before they run
     usesInstance: new Set(),
-    /** An instance the program needs: its import and its instance line, emitted once. */
-    useInstance(name, importLine, instanceLine) {
-      this.useImport(importLine);
-      gen.definitions_[`instance_${name}`] = instanceLine;
-      return name;
-    },
+    // The instance names of every declaration: an instance with arguments cannot take the name of another one
+    declaredInstances: new Set(),
     /** An import the program needs: a stdlib module name, or a full import line. */
     useImport(spec) {
       const from = FROM_IMPORT.exec(spec);
@@ -75,11 +77,41 @@ export function installProgram(Blockly, python) {
     useStdlib(module) {
       this.ctx.stdlib.add(module);
     },
-    /** An instance a template names: its import, and its instance line unless the class is used as it is. */
-    useObject(instance) {
-      if (!instance.static) return this.useInstance(instance.name, instance.importLine, instance.line);
+    /**
+     * An instance a template names: its import, and its instance line unless the class is used as it is.
+     * The values are the arguments of the instance on the block, each {keyword, code, token}: an empty one
+     * has no code and is left out. Each different set of arguments is one instance, with its own variable.
+     */
+    useObject(instance, values = []) {
       this.useImport(instance.importLine);
-      return instance.className;
+      if (instance.static) return instance.className;
+      const passed = values.filter((value) => value.code !== null);
+      const call = `${instance.className}(${passed.map((value) => `${value.keyword}=${value.code}`).join(', ')})`;
+      const variable = this.instanceName(
+        instance.name,
+        passed.map((value) => value.token),
+        call,
+      );
+      gen.definitions_[`instance_${variable}`] = `${variable} = ${call}`;
+      return variable;
+    },
+    /** The variable of an instance: its name, then the value of each argument that it is created with. */
+    instanceName(name, tokens, call) {
+      // The same Python is the same instance, so 3 and 3.0 share one
+      const key = `${name} = ${call}`;
+      const names = this.ctx.instanceNames;
+      if (names.has(key)) return names.get(key);
+      // A character that does not fit in a Python name becomes _
+      const parts = tokens.map((token) => String(token).replace(/[^A-Za-z0-9_]/g, '_')).filter(Boolean);
+      const wanted = [name, ...parts].join('_');
+      const used = new Set(names.values());
+      const taken = (variable) => used.has(variable) || this.ctx.userNames.has(variable) || (variable !== name && this.declaredInstances.has(variable));
+      // Two values can give the same name, as "left arm" and "left_arm" do: the second one gets a number.
+      // So does an instance with the name of a variable or a function of the user
+      let variable = wanted;
+      for (let n = 2; taken(variable); n++) variable = `${wanted}_${n}`;
+      names.set(key, variable);
+      return variable;
     },
     /** Renders a template of the app section: an instance of the framework file by name, the rest are vars. */
     render(template, vars = {}) {

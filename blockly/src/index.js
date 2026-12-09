@@ -11,7 +11,9 @@
 import * as controlBlocks from './blocks/control.js';
 import * as operatorsBlocks from './blocks/operators.js';
 import {installDeclared, parseInstances} from './declared.js';
+import {registerComposite} from './fields/composite.js';
 import {registerMultipleDropdown} from './fields/multiple_dropdown.js';
+import {registerTyped} from './fields/typed.js';
 import * as control from './generators/control.js';
 import * as operators from './generators/operators.js';
 import {generateProgram, installProgram, setShell} from './program.js';
@@ -29,6 +31,8 @@ const generators = [control, operators];
  */
 export function install(Blockly, python, declarations = [], language = 'en') {
   registerMultipleDropdown(Blockly);
+  registerTyped(Blockly);
+  registerComposite(Blockly);
   Blockly.common.defineBlocksWithJsonArray(blockDefinitions);
   installProgram(Blockly, python);
   for (const module of generators) module.install(python.pythonGenerator, python.Order, Blockly);

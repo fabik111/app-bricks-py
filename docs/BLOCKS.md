@@ -50,8 +50,9 @@ The key of an entry of `instances` is the name of the instance. It is the variab
 |---|---|---|
 | `class` | yes | The class, imported from the module of the folder. |
 | `static` | no | `true` means that nothing is created and the class is used as it is. Use it for a class with static methods. |
+| `args` | no | The arguments of the constructor, see [Arguments of an instance](#arguments-of-an-instance). |
 
-The app creates an instance with no constructor arguments, and `App.run()` starts it. Configuration is done by blocks.
+Without `args`, the app creates an instance with no constructor arguments. `App.run()` starts it. Configuration is done by blocks.
 
 A file with several classes declares one entry for each. The classes of this example are not in the library:
 
@@ -62,6 +63,53 @@ instances:
   buttons:
     class: ModulinoButtons
 ```
+
+### Arguments of an instance
+
+An instance can take arguments in its constructor, such as the port that a sensor is on. Declare them in `args` of the instance, with the syntax of the [arguments](#arguments) of a block. The user sets them on the blocks of the instance. This brick is an example, it is not in the library:
+
+```yaml
+instances:
+  sensor:
+    class: Sensor
+    args:
+      PORT:
+        kind: dropdown
+        optional: true
+        options:
+          - [port 1, "1", "1"]
+          - [port 2, "2", "2"]
+blocks:
+  sensor_read:
+    kind: expression
+    message: "sensor %PORT in %UNIT"
+    args:
+      UNIT: {kind: dropdown, options: [[cm, cm], [inches, inches]]}
+    python: "{{sensor}}.read({{UNIT}})"
+```
+
+A block with no port selected uses the first instance below, and a block with "port 1" uses the second:
+
+```python
+sensor = Sensor()
+sensor_1 = Sensor(port=1)
+```
+
+The rules:
+
+- **Plain values.** An argument is a `dropdown` that selects one option, a `number`, a `text` or a `composite`. The user selects or types the value on the block. A `number` is a field here, not a socket, so an argument never holds a variable.
+- **Typed numbers.** A typed number is shown and generated in decimal: `0x6A` becomes `106`, also in the name of the variable. For a value that reads better in another form, such as an I2C address, use a `dropdown` with the Python as third element: `[0x6A, "0x6A", "0x6A"]`.
+- **On every block.** The label of each block whose template names the instance has `%NAME` for each argument. The block does not declare the argument in its own `args`, and no argument or value of the block can have its name.
+- **One instance for each value.** Blocks with the same values use the same instance. A different value creates another instance. An empty argument counts as a value, so a block with a port and a block without one use two instances. Set the same value on every block of one device.
+- **Keyword.** The argument is passed by keyword, which is its name in lowercase: `PORT` gives `port=`. The constructor must have that parameter.
+- **Name of the variable.** It is the name of the instance, then the value of each argument, as in `sensor_1`. A character that does not fit in a Python name becomes `_`, so the text `left arm` gives `sensor_left_arm`. If two values give the same name, the editor adds a number. It does the same when a variable or a function of the user has the name, so the name of the user stays as it is.
+- **Optional.** With `optional: true`, an empty argument is left out, and the variable keeps the plain name of the instance. The parameter must have a default.
+- **Other parameters.** The app gives only these arguments, so every other parameter of the constructor must have a default.
+- **Static.** An instance with `static: true` has no `args`.
+
+A [composite](#composite) joins several values into one argument. A sensor on port 3 of a hub can then be `sensor_0x70_3 = Sensor(hub_port=Hub(0x70).port(3))`.
+
+Use an argument for what says which device the instance is, such as a port or an address. For a setting that can change while the app runs, such as a speed, a method of the brick and a block that calls it are the better fit.
 
 ## Categories
 
@@ -128,6 +176,7 @@ The name of an argument is in uppercase. Each argument has a `kind`:
 | `string` | A socket for a text. | The code in the socket. |
 | `boolean` | A socket for a condition. | The code in the socket. |
 | `text` | A text field on the block. | The text, in quotes. |
+| `composite` | One field, with a picker that has a row for each part. | The `python` of the composite, see [Composite](#composite). |
 
 An argument can also have these keys:
 
@@ -137,11 +186,13 @@ An argument can also have these keys:
 | `options` | The choices of a dropdown, see [Dropdowns](#dropdowns). A dropdown must have it. |
 | `multiple` | `true` lets a dropdown select several options, see [Several options](#several-options). |
 | `optional` | `true` leaves an empty argument out of the call, see [Optional arguments](#optional-arguments). |
+| `parts`, `python` | For a composite only, see [Composite](#composite). |
+| `additional_imports` | Module names or import lines that the Python of this argument needs. They are used only when the argument is in the call. |
 
 The meaning of `value` follows the kind:
 
 - **Socket.** The value generated when the socket is empty. A number or a text socket also shows it at first. Without `value`, an empty socket generates `0`, `""` or `False`.
-- **Dropdown.** The value of the option selected at first, not its label. Without `value`, it is the first option.
+- **Dropdown.** The value of the option selected at first, not its label. Without `value`, it is the first option, or no option when the dropdown is optional.
 - **Text field.** The text that the field starts with.
 
 ### Dropdowns
@@ -166,10 +217,10 @@ The list follows the order of the options, not the order in which the user selec
 
 An argument is always in the generated call, unless it is optional.
 
-With `optional: true`, an argument that is empty is left out of the call, so the default of the Python method applies. Empty means no option selected, nothing in the socket, or no text. Two rules apply:
+With `optional: true`, an argument that is empty is left out of the call, so the default of the Python method applies. Empty means no option selected, nothing in the socket, no text, or a composite with no part set. An empty dropdown, text field or composite shows a word of the editor, such as "default". Two rules apply:
 
 - The template must pass the argument by keyword, after the positional arguments.
-- A dropdown must also have `multiple: true`, because a dropdown that selects one option always has a value.
+- An optional dropdown has one more entry in its menu, for the empty state. So no option can have an empty value.
 
 This block is an example, it is not in the library:
 
@@ -187,6 +238,50 @@ blocks:
 This block generates `wave_generator.play_note(60)` when the duration is empty, and `wave_generator.play_note(60, seconds=2)` when it holds `2`.
 
 Without `value`, an optional argument starts empty. With `value`, it starts with that default, and the user can remove it. An optional `boolean` cannot have a `value`, because its socket always starts empty.
+
+### Composite
+
+A `composite` is one value made of parts, such as a colour made of three numbers. The block shows one field. Its picker has a row for each part, and the `python` of the composite joins the parts into one expression. This block is an example, it is not in the library:
+
+```yaml
+blocks:
+  light_set:
+    kind: statement
+    message: "set light to %COLOR"
+    args:
+      COLOR:
+        kind: composite
+        parts:
+          RED: {kind: number, value: 255}
+          GREEN: {kind: number, value: 0}
+          BLUE: {kind: number, value: 0}
+        python: "Color({{RED}}, {{GREEN}}, {{BLUE}})"
+        additional_imports: ["from arduino.app_bricks.light import Color"]
+    python: "{{light}}.set({{COLOR}})"
+```
+
+With its default values, this block generates `light.set(Color(255, 0, 0))`, and the app imports `Color`.
+
+| Key | Required | Meaning |
+|---|---|---|
+| `parts` | yes | The parts, by name. The name of a part is in uppercase. |
+| `python` | yes | The expression that joins the parts. `{{NAME}}` is the Python of a part. It must use every part. |
+
+A part has a `kind`, and can have a `value`, `options` and a `label`. The first three have the meaning that they have for an argument:
+
+| Kind | In the picker | Python generated |
+|---|---|---|
+| `dropdown` | A menu of `options`. | The value of the selected option, in quotes, or its third element. |
+| `number` | A number that the user types. | The number. |
+| `text` | A text that the user types. | The text, in quotes. |
+
+The rules:
+
+- **Plain values.** A part is never a socket, so it cannot hold a variable. When a part must accept a variable, use separate arguments and join them in the template of the block.
+- **Caption.** The picker shows a caption next to each part, and the block shows it before the value of a typed part. The caption is the `label` of the part, which can have translations: `PORT: {kind: number, label: {en: port, it: porta}}`. Without a `label`, it is the name of the part in lowercase, with a space for each `_`.
+- **One level.** A part is not a composite, and it is not optional.
+- **Empty.** With `optional: true`, the whole composite can be empty. It is then left out of the call.
+- **Value.** A composite has no `value`. It starts empty when it is optional, and with the default of each part when it is not.
 
 ## Events
 
@@ -268,7 +363,8 @@ message:
 These texts can have translations:
 
 - The `message` and the `tooltip` of a block.
-- The label of a dropdown option.
+- The label of a dropdown option, in an argument of a block or of an instance, and in a part of a composite.
+- The `label` of a part of a composite.
 - The `label` of a value of an event.
 
 The rest of a file has one form. The editor translates each name of a `category` that it has, and shows any other name as it is written. A default `value` is data, not a label. The `python` and the values of the options are the same in every language, so the generated app is the same too.
@@ -297,9 +393,11 @@ task test:bricks -- tests/arduino/test_blocks_declarations.py
 
 The test validates each file, and the framework file, against the schema. It also checks the rules that a schema cannot express:
 
-- The label of a block names its `args` and its `values`, and nothing else, in each of its translations.
+- The label of a block names its `args`, its `values` and the arguments of the instances that its template names, and nothing else, in each of its translations.
 - A language tag is a text, not a word that YAML reads as true or false.
 - A template uses only the arguments of its block and the instances of its file. It does not use a value.
 - An optional argument is passed by keyword, after the positional arguments.
+- The `python` of a composite uses its parts, each one and nothing else.
+- The arguments of an instance fit the constructor of its class, and two of their options do not give the same instance name.
 - A block type and an instance name are declared once in the library.
 - Every instance is used by a block.

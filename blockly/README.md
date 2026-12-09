@@ -13,6 +13,8 @@ This folder stands for what the App Lab team will add to App Lab's own codebase:
 | `src/blocks/`, `src/generators/` | The blocks that need logic beyond a template and their Python generators: control and operators, and the setup and `loop()` shape of the app start event. |
 | `src/declared.js` | Turns the `blocks.yaml` declarations found in the library into block definitions, generators and palette entries. |
 | `src/fields/multiple_dropdown.js` | A Blockly field plugin for the dropdowns declared with `multiple: true`: its value is a list, and its picker lays the options out in two columns with a MULTIPLE and an ALL button. |
+| `src/fields/composite.js` | A Blockly field plugin for the arguments of kind `composite`: its value is an object with the value of each part, and its picker has a row for each part. |
+| `src/fields/typed.js` | A Blockly field plugin for a value that the user types: the number argument of an instance, and an optional text. |
 | `src/texts.js` | Checks the translations of the declared texts in every language, and gives the declarations with plain strings in the language of the user. |
 | `src/program.js` | Assembles the generated code into a complete `main.py`. |
 | `src/toolbox.js` | The palette: the editor categories, with the declared ones merged. A declared category such as `Motors/More` becomes a sub-category, after the blocks of its category. The categories, and the sub-categories of a category, are in alphabetical order. |
@@ -26,11 +28,21 @@ An event block can give values to its stack, such as the text of a code, see "Va
 
 No brick of the library has an event with values yet. To try them, the editor also loads `demo/code_scanner/blocks.yaml`, a brick that does not exist. Its two events, "when I see a code" and "when I see ... with confidence at x y", and its "look" block are in the Camera sub-category of Sensors.
 
+## Arguments of an instance, composites and empty fields
+
+An instance can have constructor arguments, an argument can be a composite made of parts, and an optional field can be empty, see "Arguments of an instance", "Composite" and "Optional arguments" in `docs/BLOCKS.md`.
+
+- **Instances.** The generator keeps a map from the Python of an instance line to its variable, so blocks with the same values share one instance. An instance does not take the name of a variable or a function of the user: it gets a number, as in `robot_2 = Robot()`, and the name of the user stays as it is. The code is in `src/program.js`.
+- **Empty fields.** An empty optional dropdown, text field or composite shows the word "default". The word belongs to the editor, it is in `src/texts.js`. An optional dropdown gets one more entry for it, with an empty value.
+- **Composite picker.** An optional composite has a "default" button that empties it. While it is empty, the rows show the defaults of the parts, dimmed, and a change in a row sets the field.
+
+No brick of the library has these yet. To try them, the editor loads `demo/sensor_hub/blocks.yaml`, a brick that does not exist. Its blocks are in the Hub sub-category of Sensors: a distance sensor with an optional hub port, which is a composite of a hub and a port, a light with a typed pin, and a colour made of three numbers.
+
 ## Translations
 
 A text of a declaration can have translations, see "Translations" in `docs/BLOCKS.md`. The editor shows the brick blocks in the language of the browser, or in the one of the menu next to the buttons, which reloads the page with `?lang=`. The blocks of the editor and of Blockly stay in English here. The code is in `src/texts.js`.
 
-No brick of the library has translations yet. The demo brick has them in Italian and partly in German, so German shows the fallback to English.
+No brick of the library has translations yet. The demo bricks have them in Italian, and the code scanner partly in German, so German shows the fallback to English.
 
 ## Run it
 
@@ -74,7 +86,7 @@ App.run()
 
 The rules:
 
-- Each brick a block needs is imported once and instantiated once at the top, with a fixed instance name (`motor`, `robot`, `wave_generator`) and no constructor arguments: configuration is done by blocks (`set movement motors to`, `set movement speed to`).
+- Each brick a block needs is imported once and instantiated once at the top, with a fixed instance name (`motor`, `robot`, `wave_generator`) and no constructor arguments: configuration is done by blocks (`set movement motors to`, `set movement speed to`). An instance that declares constructor arguments is created once for each different set of values, with the values in its name (`sensor_1 = Sensor(port=1)`).
 - A stack function declares `global` for the variables it assigns, so every stack shares the program's variables.
 - A `when app starts` stack is a function. When it is the only event block in the workspace and ends with `forever`, the blocks before `forever` become top-level setup and the `forever` body becomes `loop()`, run by `App.run(user_loop=loop)`. That is the idiomatic App Lab app. The setup runs before `App.run()` starts the bricks, so when it contains a block that uses an instance of a brick, which is not started yet, the app takes the event shape below instead.
 - In every other case, each event stack is a function under the decorator that its event block declares: `@App.on_start`, `@App.on_timer(5)`, `@App.on_condition(lambda: count > 10)`, `@App.on_message("stop")`, with `App.broadcast("stop")`, `App.timer()` and `App.stop()` as the matching statements. `App.run()` starts the bricks and then runs the events. `forever` is `while True`.

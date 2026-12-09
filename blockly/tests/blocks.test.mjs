@@ -91,7 +91,7 @@ test('a selection of several options keeps their order and never becomes empty, 
   assert.deepEqual(toggle(options, ['B'], 'B', true), []);
   assert.deepEqual(selectAll(options), ['A', 'B', 'C']);
   assert.equal(selectionText(options, ['A', 'C']), 'a, c');
-  assert.equal(selectionText(options, []), 'none');
+  assert.equal(selectionText(options, []), 'default');
 });
 
 test('an optional argument starts empty and can stay empty', () => {
@@ -102,7 +102,10 @@ test('an optional argument starts empty and can stay empty', () => {
   assert.equal(argument('b', 'N', {kind: 'number', optional: true, value: 0}).value, 0);
   assert.equal(argument('b', 'B', {kind: 'boolean', optional: true}).fallback, null);
   assert.throws(() => argument('b', 'N', {kind: 'number', optional: 'no'}), /b: argument N can set optional to true or false only/);
-  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options, optional: true}), /b: argument D always has a value, so it cannot be optional/);
+  // A dropdown that selects one option starts empty too, with a value that no option has
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options, optional: true}).value, '');
+  assert.equal(argument('b', 'D', {kind: 'dropdown', options, optional: true, value: 3}).value, '3');
+  assert.throws(() => argument('b', 'D', {kind: 'dropdown', options: [['none', '']], optional: true}), /b: argument D is optional, so an option cannot have an empty value/);
   assert.equal(argument('b', 'D', {kind: 'dropdown', options, optional: false}).optional, false);
 });
 
@@ -185,7 +188,7 @@ test('the field of a multiple dropdown holds a list and saves it in the workspac
     // An optional field starts empty, can be emptied again and still refuses unknown values
     const optionalField = workspace.newBlock('test_say').getField('PORTS');
     assert.deepEqual(optionalField.getValue(), []);
-    assert.equal(optionalField.getText(), 'none');
+    assert.equal(optionalField.getText(), 'default');
     optionalField.setValue(['B']);
     optionalField.setValue(['Z']);
     assert.deepEqual(optionalField.getValue(), ['B']);

@@ -24,7 +24,7 @@
             "pattern": "^[a-z_][a-z0-9_]*$"
           },
           "minProperties": 1,
-          "description": "The instances the blocks act on, by name. The name is the variable of the generated program, and a template names the instance as {{name}}. It is unique in the library.",
+          "description": "The instances the blocks act on, by name. The name is the variable of the generated program, with the values of the arguments after it when the instance has args, and a template names the instance as {{name}}. It is unique in the library.",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
@@ -40,6 +40,34 @@
               "static": {
                 "type": "boolean",
                 "description": "True: nothing is created and the class is used as it is."
+              },
+              "args": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "minProperties": 1,
+                "additionalProperties": {
+                  "$ref": "#/$defs/instanceArgument"
+                },
+                "description": "The arguments of the constructor, by name. The keyword is the name in lowercase. Every block that names the instance has each one in its label, and each different set of values is one instance."
+              }
+            },
+            "if": {
+              "properties": {
+                "static": {
+                  "const": true
+                }
+              },
+              "required": [
+                "static"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "args"
+                ]
               }
             }
           }
@@ -258,44 +286,16 @@
             "number",
             "boolean",
             "string",
-            "text"
+            "text",
+            "composite"
           ],
-          "description": "dropdown: a menu. number, string, boolean: sockets. text: a text field on the block."
+          "description": "dropdown: a menu. number, string, boolean: sockets. text: a text field on the block. composite: one value made of parts."
         },
         "value": {
           "description": "What the argument starts with. For a socket that is not optional, also what is emitted when the socket is empty."
         },
         "options": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "anyOf": [
-                  {
-                    "type": [
-                      "string",
-                      "number"
-                    ]
-                  },
-                  {
-                    "$ref": "#/$defs/translations"
-                  }
-                ],
-                "description": "The label: a text, a number or its translations."
-              }
-            ],
-            "items": {
-              "type": [
-                "string",
-                "number"
-              ]
-            },
-            "minItems": 2,
-            "maxItems": 3,
-            "description": "[label, value], or [label, value, python] when the Python to emit is not the quoted value."
-          },
-          "minItems": 1,
+          "$ref": "#/$defs/options",
           "description": "The choices of a dropdown."
         },
         "multiple": {
@@ -304,7 +304,29 @@
         },
         "optional": {
           "type": "boolean",
-          "description": "True: the argument is left out of the call when it is empty, so the default of the Python applies; the template must then pass it by keyword."
+          "description": "True: the argument can be empty, and it is then left out of the call, so the default of the Python applies; the template must then pass it by keyword."
+        },
+        "parts": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/part"
+          },
+          "description": "Composite only: the parts, by the name that the python of the composite uses."
+        },
+        "python": {
+          "type": "string",
+          "description": "Composite only: the expression that joins the parts. {{NAME}} is the Python of a part."
+        },
+        "additional_imports": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Module names or import lines that the Python of this argument needs. They are used only when the argument is in the call."
         }
       },
       "allOf": [
@@ -367,9 +389,6 @@
                     "string",
                     "number"
                   ]
-                },
-                "optional": {
-                  "const": false
                 }
               }
             }
@@ -458,8 +477,186 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "composite"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "parts",
+              "python"
+            ],
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "parts"
+                  ]
+                },
+                {
+                  "required": [
+                    "python"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
+    },
+    "instanceArgument": {
+      "description": "An argument of the constructor of an instance: a plain value that the user selects or types, never a socket.",
+      "$ref": "#/$defs/argument",
+      "properties": {
+        "kind": {
+          "enum": [
+            "dropdown",
+            "number",
+            "text",
+            "composite"
+          ]
+        },
+        "multiple": {
+          "const": false
+        }
+      }
+    },
+    "part": {
+      "description": "A part of a composite: a plain value that the user selects or types.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "dropdown",
+            "number",
+            "text"
+          ],
+          "description": "dropdown: a menu. number: a number that the user types. text: a text that the user types."
+        },
+        "value": {
+          "description": "What the part starts with."
+        },
+        "options": {
+          "$ref": "#/$defs/options",
+          "description": "The choices of a dropdown."
+        },
+        "label": {
+          "$ref": "#/$defs/text",
+          "description": "The caption of the part. Default: the name in lowercase."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "dropdown"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "options"
+            ],
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "options"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "number"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "text"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "options": {
+      "description": "The choices of a dropdown.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "anyOf": [
+              {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              {
+                "$ref": "#/$defs/translations"
+              }
+            ],
+            "description": "The label: a text, a number or its translations."
+          }
+        ],
+        "items": {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "minItems": 2,
+        "maxItems": 3,
+        "description": "[label, value], or [label, value, python] when the Python to emit is not the quoted value."
+      },
+      "minItems": 1
     },
     "value": {
       "type": "object",

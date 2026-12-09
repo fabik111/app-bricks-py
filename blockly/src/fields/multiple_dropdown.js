@@ -9,6 +9,8 @@
 //
 // The selection logic is in pure functions, tested without a page. Options are [label, value] pairs.
 
+import {EMPTY_TEXT} from '../texts.js';
+
 export const FIELD_TYPE = 'field_multiple_dropdown';
 
 /** The valid values of a selection, without repeats and in the order of the options. */
@@ -28,10 +30,10 @@ export function selectAll(options) {
   return options.map(([, value]) => value);
 }
 
-/** The text shown on the block: the labels of the selection, or "none". */
+/** The text shown on the block: the labels of the selection, or the word of the editor for an empty field. */
 export function selectionText(options, selection) {
   const labels = options.filter(([, value]) => selection.includes(value)).map(([label]) => label);
-  return labels.length ? labels.join(', ') : 'none';
+  return labels.length ? labels.join(', ') : EMPTY_TEXT;
 }
 
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);

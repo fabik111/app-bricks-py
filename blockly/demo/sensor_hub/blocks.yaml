@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+# A brick that does not exist: it is here only to try the arguments of an instance, a composite argument and an optional dropdown in the test editor, until a brick of the library has them.
+version: 1
+instances:
+  hub_distance:
+    class: HubDistance
+    args:
+      HUB_PORT:
+        kind: composite
+        optional: true
+        parts:
+          HUB:
+            kind: dropdown
+            options:
+              - [hub 0x70, "0x70", "0x70"]
+              - [hub 0x71, "0x71", "0x71"]
+          PORT: {kind: number, value: 0, label: {en: port, it: porta}}
+        python: "SensorHub({{HUB}}).port({{PORT}})"
+        additional_imports: ["from demo.sensor_hub import SensorHub"]
+  hub_light:
+    class: HubLight
+    args:
+      PIN: {kind: number, value: 2}
+category: Sensors/Hub
+blocks:
+  hub_distance_read:
+    kind: expression
+    message:
+      en: "distance %HUB_PORT in %UNIT"
+      it: "distanza %HUB_PORT in %UNIT"
+    tooltip:
+      en: The distance that the sensor reads. A sensor without a hub port is on the main bus.
+      it: La distanza che il sensore legge. Un sensore senza porta dell'hub è sul bus principale.
+    args:
+      UNIT:
+        kind: dropdown
+        optional: true
+        options:
+          - [cm, cm]
+          - [{en: inches, it: pollici}, inches]
+    python: "{{hub_distance}}.read(unit={{UNIT}})"
+  hub_distance_when_closer:
+    kind: event
+    message:
+      en: "when distance %HUB_PORT is closer than %VALUE cm"
+      it: "quando la distanza %HUB_PORT è minore di %VALUE cm"
+    tooltip: Run the stack when the sensor reads less than the value.
+    args:
+      VALUE: {kind: number, value: 20}
+    python: "@{{hub_distance}}.on_closer({{VALUE}})"
+  hub_light_set:
+    kind: statement
+    message:
+      en: "set light on pin %PIN to %COLOR"
+      it: "imposta la luce sul pin %PIN a %COLOR"
+    tooltip: Set the colour of the light that is on the pin.
+    args:
+      COLOR:
+        kind: composite
+        parts:
+          RED: {kind: number, value: 255, label: {en: red, it: rosso}}
+          GREEN: {kind: number, value: 0, label: {en: green, it: verde}}
+          BLUE: {kind: number, value: 0, label: {en: blue, it: blu}}
+        python: "Color({{RED}}, {{GREEN}}, {{BLUE}})"
+        additional_imports: ["from demo.sensor_hub import Color"]
+    python: "{{hub_light}}.set({{COLOR}})"

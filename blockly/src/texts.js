@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The texts of a declaration that the user reads: the label and the tooltip of a block, the label of a
-// dropdown option and the label of a value of an event. Each is a plain string, or its translations:
+// dropdown option, of a block or of an instance, the label of a part of a composite, and the label of a
+// value of an event. Each is a plain string, or its translations:
 //   message: "move %DIRECTION for %VALUE %UNIT"
 //   message: {en: "move %DIRECTION for %VALUE %UNIT", it: "muovi %DIRECTION per %VALUE %UNIT"}
 // A key is a language tag, two letters with an optional region, such as it or pt-BR. en is required.
@@ -12,6 +13,9 @@
 // declarations come back with plain strings in the language of the user. See docs/BLOCKS.md.
 
 export const FALLBACK = 'en';
+
+// What an optional field shows when it is empty. It is a text of the editor, so it is not in a declaration
+export const EMPTY_TEXT = 'default';
 
 const TAG = /^[a-z]{2}(-[A-Z]{2})?$/;
 const ARGUMENT = /%(%|[A-Z_][A-Z0-9_]*)/g;
@@ -60,16 +64,24 @@ function argumentsOf(message) {
   return [...new Set([...message.matchAll(ARGUMENT)].map((match) => match[1]).filter((name) => name !== '%'))].sort();
 }
 
+/** Calls visit for the label of each option of the arguments, and for the labels of the parts of a composite. */
+function eachOption(where, args, visit, parts = false) {
+  for (const [name, arg] of Object.entries(args && typeof args === 'object' ? args : {})) {
+    if (!arg || typeof arg !== 'object') continue;
+    if (Array.isArray(arg.options)) for (const option of arg.options) if (Array.isArray(option)) visit(`${where}: an option of ${name}`, option[0], true);
+    if (parts && arg.label !== undefined) visit(`${where}: the label of part ${name}`, arg.label, false);
+    eachOption(`${where}: argument ${name}`, arg.parts, visit, true);
+  }
+}
+
 /** Calls visit(where, text, numbers) for each text of a declaration that the user reads. */
 function eachText(declaration, visit) {
+  for (const [name, instance] of Object.entries(declaration.instances || {})) eachOption(`instance ${name}`, instance?.args, visit);
   for (const [type, block] of Object.entries(declaration.blocks || {})) {
     if (!block || typeof block !== 'object') continue;
     visit(`${type}: message`, block.message, false);
     if (block.tooltip !== undefined) visit(`${type}: tooltip`, block.tooltip, false);
-    for (const [name, arg] of Object.entries(block.args || {})) {
-      if (!arg || !Array.isArray(arg.options)) continue;
-      for (const option of arg.options) if (Array.isArray(option)) visit(`${type}: an option of ${name}`, option[0], true);
-    }
+    eachOption(type, block.args, visit);
     if (!Array.isArray(block.values)) continue;
     for (const value of block.values) if (value && value.label !== undefined) visit(`${type}: the label of value ${value.name}`, value.label, false);
   }
@@ -94,6 +106,7 @@ export function localiseDeclarations(declarations, language) {
   const text = (value) => localise(value, language);
   return declarations.map((declaration) => ({
     ...declaration,
+    instances: Object.fromEntries(Object.entries(declaration.instances || {}).map(([name, instance]) => [name, instance?.args ? {...instance, args: localiseArgs(instance.args, text)} : instance])),
     blocks: Object.fromEntries(Object.entries(declaration.blocks || {}).map(([type, block]) => [type, localiseBlock(block, text)])),
   }));
 }
@@ -102,14 +115,22 @@ function localiseBlock(block, text) {
   if (!block || typeof block !== 'object') return block;
   const result = {...block, message: text(block.message)};
   if (block.tooltip !== undefined) result.tooltip = text(block.tooltip);
-  if (block.args && typeof block.args === 'object') {
-    result.args = Object.fromEntries(
-      Object.entries(block.args).map(([name, arg]) => {
-        if (!arg || !Array.isArray(arg.options)) return [name, arg];
-        return [name, {...arg, options: arg.options.map((option) => (Array.isArray(option) ? [text(option[0]), ...option.slice(1)] : option))}];
-      }),
-    );
-  }
+  if (block.args !== undefined) result.args = localiseArgs(block.args, text);
   if (Array.isArray(block.values)) result.values = block.values.map((value) => (value && value.label !== undefined ? {...value, label: text(value.label)} : value));
   return result;
+}
+
+/** The arguments with the labels of their options in one language, and the labels of the parts of a composite. */
+function localiseArgs(args, text, parts = false) {
+  if (!args || typeof args !== 'object') return args;
+  return Object.fromEntries(
+    Object.entries(args).map(([name, arg]) => {
+      if (!arg || typeof arg !== 'object') return [name, arg];
+      const result = {...arg};
+      if (Array.isArray(arg.options)) result.options = arg.options.map((option) => (Array.isArray(option) ? [text(option[0]), ...option.slice(1)] : option));
+      if (parts && arg.label !== undefined) result.label = text(arg.label);
+      if (arg.parts !== undefined) result.parts = localiseArgs(arg.parts, text, true);
+      return [name, result];
+    }),
+  );
 }
