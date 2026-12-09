@@ -173,6 +173,25 @@ pixels.set_color(0, color)   # show the color seen by the sensor
 
 A failed measure raises `ModulinoError`.
 
+### Color names
+
+`get_color_name()` returns the name of the color seen, the nearest of `ModulinoLight.COLORS`: `"red"`, `"green"`, `"blue"`, `"yellow"`, `"cyan"`, `"magenta"` or `"white"` (the colors of the Modulino Pixels blocks), or `None` for a dark or grey color. The color is sorted by hue, saturation and lightness, with the limits of `getColorApproximate()` of the Arduino Modulino library.
+
+`on_color(color)` runs a function each time the sensor starts seeing a color. It works as the events of `App`: as a decorator, or as a call with the function as the last argument. The function takes no arguments and runs in a thread of its own, not again while it still runs. It runs again only after the sensor saw another color, or none. The board doesn't notify the color, so while a function is registered a thread of the brick reads it, every `POLL_INTERVAL_S` (0.1 s) after a measure of up to 200 ms. `stop()` ends the reading and forgets the functions.
+
+```python
+from arduino.app_bricks.modulino import ModulinoLight
+from arduino.app_utils import App
+
+light = ModulinoLight()
+
+@light.on_color("red")
+def red_seen():
+    print("red!")
+
+App.run()
+```
+
 ## Modulino Distance
 
 `ModulinoDistance` is a time-of-flight sensor at the fixed I2C address 0x29. `get_distance(unit="mm")` returns the last measure in `"mm"`, `"cm"` or `"inches"` (rounded to 2 decimals), or NaN when it is not valid (for example nothing in range). Starting it waits up to 50 ms for the first measure, so the first `get_distance()` is already valid:

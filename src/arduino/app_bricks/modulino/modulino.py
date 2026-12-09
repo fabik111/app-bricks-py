@@ -1298,6 +1298,34 @@ class ModulinoPixels(Modulino):
         self._call("clear LEDs", "clearAll")
 
 
+def _color_name(color: RGBColor) -> str | None:
+    """The name of a color among `ModulinoLight.COLORS`, None for a dark or grey one.
+
+    The hue, saturation and lightness are computed as `LTR381RGBClass::getHSL` does, and the limits are those
+    of `ModulinoLight::getColorApproximate()` of the Arduino Modulino library, with the hue sorted in six
+    sectors of 60 degrees centered on the colors of the list.
+    """
+    red, green, blue = (channel / 255 for channel in color)
+    cmax, cmin = max(red, green, blue), min(red, green, blue)
+    delta = cmax - cmin
+    lightness = (cmax + cmin) / 2 * 100
+    saturation = 0.0 if delta == 0 else delta / (1 - abs(2 * lightness / 100 - 1)) * 100
+    if lightness > 90:
+        return "white"
+    if lightness < 20:
+        return None  # black, or too dark to tell
+    if saturation < 20:
+        return "white" if lightness >= 60 else None  # light grey reads as white, grey has no color
+    if cmax == red:
+        hue = 60 * (((green - blue) / delta) % 6)
+    elif cmax == green:
+        hue = 60 * ((blue - red) / delta + 2)
+    else:
+        hue = 60 * ((red - green) / delta + 4)
+    sectors = ("red", "yellow", "green", "cyan", "blue", "magenta")
+    return sectors[int(((hue + 30) % 360) // 60)]
+
+
 class ModulinoLight(Modulino):
     """Class to handle a Modulino Light (color and ambient light sensor, I2C address 0x53).
 
@@ -1306,6 +1334,12 @@ class ModulinoLight(Modulino):
 
     _TYPE = "light"
     I2C_ADDRESS = 0x53
+
+    COLORS: tuple[str, ...] = ("red", "green", "blue", "yellow", "cyan", "magenta", "white")
+    """The names that `get_color_name` returns and that `on_color` takes."""
+    POLL_INTERVAL_S = 0.1
+    """The pause between two readings of the color while `on_color` is in use, after a measure of up to 200 ms."""
+    POLL_JOIN_TIMEOUT_S = 1.0
 
     def __init__(self, hub_port: ModulinoHubPort | None = None) -> None:
         """Initialize the ModulinoLight.
@@ -1317,7 +1351,23 @@ class ModulinoLight(Modulino):
             TypeError: If `hub_port` is not a ModulinoHubPort.
             ModulinoError: If the board can't create the Modulino.
         """
+        # The board doesn't notify the color: a thread of the brick reads it while on_color is in use
+        self._events_lock = threading.Lock()
+        self._color_events: dict[str, list[_Event]] = {}
+        self._poller: threading.Thread | None = None
+        self._poll_stop = threading.Event()
         super().__init__(self.I2C_ADDRESS, hub_port)
+
+    @override
+    def stop(self) -> None:
+        # The polling ends before the Modulino is deleted on the board, so it doesn't read a deleted Modulino
+        with self._events_lock:
+            self._color_events.clear()
+            poller, self._poller = self._poller, None
+        self._poll_stop.set()
+        if poller is not None and poller is not threading.current_thread():
+            poller.join(self.POLL_JOIN_TIMEOUT_S)
+        super().stop()
 
     def get_lux(self) -> int:
         """Get the illuminance.
@@ -1364,6 +1414,79 @@ class ModulinoLight(Modulino):
         # The MCU packs the color as 0x00RRGGBB
         packed: int = self._read("get color", "getColor")
         return RGBColor((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF)
+
+    def get_color_name(self) -> str | None:
+        """Get the name of the color seen by the sensor, the nearest of `COLORS`.
+
+        The color is sorted by hue, saturation and lightness, as `getColorApproximate()` of the Arduino Modulino
+        library does: a very light color is "white", a dark or grey one has no name.
+
+        Returns:
+            str | None: "red", "green", "blue", "yellow", "cyan", "magenta" or "white", None for a dark or grey color.
+
+        Raises:
+            ModulinoError: If the measure fails.
+        """
+        return _color_name(self.get_color())
+
+    def on_color(self, color: str, handler: Handler | None = None) -> Decorator:
+        """Run a function each time the sensor starts seeing a color.
+
+        Use it as a decorator, `@light.on_color("red")`, or as a call, `light.on_color("red", handler)`.
+
+        The board doesn't notify the color: while a function is registered, a thread of the brick reads
+        `get_color_name()` every `POLL_INTERVAL_S` after each measure. The function runs when the name becomes
+        the color, and again only after the sensor saw another color, or none. A color already seen when the
+        function is registered runs it too. Several functions can use the same color, or different colors.
+
+        The function runs as the events of App do: in a thread of its own, not again while it still runs.
+
+        Args:
+            color (str): One of `COLORS`: "red", "green", "blue", "yellow", "cyan", "magenta" or "white".
+            handler (callable, optional): The function to run, without arguments. Without it, use the result as a decorator.
+
+        Returns:
+            Callable: The decorator that registers a function.
+
+        Raises:
+            TypeError: If `color` is not a string or the function is not callable.
+            ValueError: If `color` is not one of `COLORS`.
+        """
+        if not isinstance(color, str):
+            raise TypeError(f"color must be a string, got {type(color).__name__}")
+        if color not in self.COLORS:
+            raise ValueError(f"color must be one of {', '.join(self.COLORS)}, got {color!r}")
+        return _event_registration(lambda fn: self._add_color_event(color, fn), handler)
+
+    def _add_color_event(self, color: str, handler: Handler) -> None:
+        with self._events_lock:
+            self._color_events.setdefault(color, []).append(_Event(handler))
+            if self._poller is None:
+                self._poll_stop = threading.Event()  # one per thread: a new polling never restarts a stopped one
+                self._poller = threading.Thread(target=self._poll, args=(self._poll_stop,), name=f"Modulino-{self.name}-color", daemon=True)
+                self._poller.start()
+
+    def _poll(self, stop: threading.Event) -> None:
+        """Read the color until `stop` is set, and run the functions of each new color."""
+        last: str | None = None
+        failing = False
+        while not stop.is_set():
+            try:
+                name = self.get_color_name()
+            except ModulinoError:
+                if not failing:
+                    failing = True
+                    logger.exception(f"modulino {self.name}: cannot read the color for on_color, retrying")
+                stop.wait(self.POLL_INTERVAL_S)
+                continue
+            failing = False
+            if name != last and not stop.is_set():
+                last = name
+                with self._events_lock:
+                    events = list(self._color_events.get(name, ())) if name is not None else []
+                for event in events:
+                    event.fire()
+            stop.wait(self.POLL_INTERVAL_S)
 
 
 class ModulinoLatchRelay(Modulino):

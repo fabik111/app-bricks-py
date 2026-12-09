@@ -10,6 +10,8 @@ instances:
     class: ModulinoButtons
   modulino_movement:
     class: ModulinoMovement
+  modulino_light:
+    class: ModulinoLight
 # Default category of the blocks: each block puts itself in the sub-category of its Modulino kind
 category: Modulino
 
@@ -36,6 +38,15 @@ anchors:
     - [rotation speed roll (°/s), roll, roll]
     - [rotation speed pitch (°/s), pitch, pitch]
     - [rotation speed yaw (°/s), yaw, yaw]
+  # The colors of the Modulino Pixels, by name: the label and the value emitted, a name of ModulinoLight.COLORS
+  color_names: &color_names
+    - [red, red]
+    - [green, green]
+    - [blue, blue]
+    - [yellow, yellow]
+    - [cyan, cyan]
+    - [magenta, magenta]
+    - [white, white]
 
 blocks:
   modulino_distance_distance:
@@ -146,3 +157,40 @@ blocks:
       COMPARATOR: {kind: dropdown, options: [[greater than, ">", ">"], [less than, "<", "<"]]}
       NUMBER: {kind: number, value: 0.5}
     python: "{{modulino_movement}}.get_sample().{{VALUE}} {{COMPARATOR}} {{NUMBER}}"
+  modulino_light_lux:
+    kind: expression
+    category: Modulino/Light
+    message: "Modulino Light brightness in lux"
+    tooltip: How much light the Modulino Light sees, in lux. Each reading takes a new measure, up to 0.2 seconds.
+    python: "{{modulino_light}}.get_lux()"
+  modulino_light_infrared:
+    kind: expression
+    category: Modulino/Light
+    message: "Modulino Light infrared"
+    tooltip: How much infrared light the Modulino Light sees, a raw measure of the sensor. Each reading takes a new measure, up to 0.2 seconds.
+    python: "{{modulino_light}}.get_ir()"
+  modulino_light_color:
+    kind: expression
+    output: any
+    category: Modulino/Light
+    message: "Modulino Light color"
+    tooltip: >-
+      The color that the Modulino Light sees: red, green, blue, yellow, cyan, magenta or white,
+      None when it is dark or grey. Each reading takes a new measure, up to 0.2 seconds.
+    python: "{{modulino_light}}.get_color_name()"
+  modulino_light_sees:
+    kind: boolean
+    category: Modulino/Light
+    message: "Modulino Light sees %COLOR ?"
+    tooltip: True when the color that the Modulino Light sees is this one. Each reading takes a new measure, up to 0.2 seconds.
+    args:
+      COLOR: {kind: dropdown, options: *color_names}
+    python: "{{modulino_light}}.get_color_name() == {{COLOR}}"
+  modulino_light_when_sees:
+    kind: event
+    category: Modulino/Light
+    message: "when Modulino Light sees %COLOR"
+    tooltip: Runs the blocks below each time the Modulino Light starts seeing a color.
+    args:
+      COLOR: {kind: dropdown, options: *color_names}
+    python: "@{{modulino_light}}.on_color({{COLOR}})"
