@@ -1,5 +1,4 @@
 {
-  "variables": [{"name": "light", "id": "light_id"}],
   "blocks": {
     "languageVersion": 0,
     "blocks": [
@@ -9,36 +8,27 @@
         "y": 20,
         "next": {
           "block": {
-            "type": "variables_set",
-            "fields": {"VAR": {"id": "light_id"}},
-            "inputs": {"VALUE": {"block": {"type": "math_number", "fields": {"NUM": 8}}}},
+            "type": "modulino_pixels_show",
+            "fields": {"COLOR": "green"},
             "next": {
               "block": {
-                "type": "modulino_pixels_show",
-                "fields": {"COLOR": "green"},
+                "type": "modulino_pixels_set",
+                "fields": {"LED": "0", "COLOR": "red"},
+                "inputs": {
+                  "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 50}}}
+                },
                 "next": {
                   "block": {
                     "type": "modulino_pixels_set",
-                    "fields": {"COLOR": "red"},
+                    "fields": {"LED": "7", "COLOR": "white"},
                     "inputs": {
-                      "LED": {"shadow": {"type": "math_number", "fields": {"NUM": 3}}},
-                      "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 50}}}
+                      "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 25}}}
                     },
                     "next": {
                       "block": {
-                        "type": "modulino_pixels_set",
-                        "fields": {"COLOR": "white"},
-                        "inputs": {
-                          "LED": {"block": {"type": "variables_get", "fields": {"VAR": {"id": "light_id"}}}},
-                          "BRIGHTNESS": {"shadow": {"type": "math_number", "fields": {"NUM": 25}}}
-                        },
-                        "next": {
-                          "block": {
-                            "type": "control_wait",
-                            "inputs": {"DURATION": {"shadow": {"type": "math_number", "fields": {"NUM": 2}}}},
-                            "next": {"block": {"type": "modulino_pixels_off"}}
-                          }
-                        }
+                        "type": "control_wait",
+                        "inputs": {"DURATION": {"shadow": {"type": "math_number", "fields": {"NUM": 2}}}},
+                        "next": {"block": {"type": "modulino_pixels_off"}}
                       }
                     }
                   }

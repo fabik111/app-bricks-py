@@ -53,6 +53,16 @@ anchors:
     - [cyan, cyan]
     - [magenta, magenta]
     - [white, white]
+  # The lights of the Modulino Pixels: the label, the value saved in the workspace, and the index emitted
+  pixels_leds: &pixels_leds
+    - ["0", "0", "0"]
+    - ["1", "1", "1"]
+    - ["2", "2", "2"]
+    - ["3", "3", "3"]
+    - ["4", "4", "4"]
+    - ["5", "5", "5"]
+    - ["6", "6", "6"]
+    - ["7", "7", "7"]
   # The label, the value saved in the workspace, and the comparison operator emitted
   greater_less: &greater_less [[greater than, ">", ">"], [less than, "<", "<"]]
   # The label, the value saved in the workspace, and the power level of ModulinoVibro emitted
@@ -116,14 +126,13 @@ blocks:
     kind: statement
     category: Modulino/Pixels
     message: "set Modulino Pixels light %LED to %COLOR at %BRIGHTNESS %% brightness"
-    tooltip: Turns one light of the Modulino Pixels, from 1 to 8, to a colour and a brightness from 0 to 100 %.
+    tooltip: Turns one light of the Modulino Pixels, from 0 to 7, to a colour and a brightness from 0 to 100 %.
     args:
-      LED: {kind: number, value: 1}
+      LED: {kind: dropdown, options: *pixels_leds}
       COLOR: {kind: dropdown, options: *colors}
       BRIGHTNESS: {kind: number, value: 25}
     additional_imports: *rgb_color
-    # The block counts the lights from 1, the brick from 0
-    python: "{{modulino_pixels}}.set_color({{LED}} - 1, {{COLOR}}, {{BRIGHTNESS}})"
+    python: "{{modulino_pixels}}.set_color({{LED}}, {{COLOR}}, {{BRIGHTNESS}})"
   modulino_buttons_when:
     kind: event
     category: Modulino/Buttons

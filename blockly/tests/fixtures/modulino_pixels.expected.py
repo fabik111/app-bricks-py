@@ -5,16 +5,13 @@ from arduino.app_bricks.modulino import ModulinoPixels, RGBColor
 from arduino.app_utils import App
 
 modulino_pixels = ModulinoPixels()
-light = 0
 
 
 @App.on_start
 def when_app_starts():
-    global light
-    light = 8
     modulino_pixels.set_all_colors(RGBColor(0, 255, 0))
-    modulino_pixels.set_color(3 - 1, RGBColor(255, 0, 0), 50)
-    modulino_pixels.set_color(light - 1, RGBColor(255, 255, 255), 25)
+    modulino_pixels.set_color(0, RGBColor(255, 0, 0), 50)
+    modulino_pixels.set_color(7, RGBColor(255, 255, 255), 25)
     time.sleep(2)
     modulino_pixels.clear_all_pixels()
 
